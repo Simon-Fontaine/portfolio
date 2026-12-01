@@ -1,0 +1,127 @@
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { CV_PUBLIC_DIR, cvFileName, locales } from "@portfolio/content";
+import { getSourceSansVersion } from "./styles";
+
+const packageDir = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+);
+export const REPO_ROOT = path.resolve(packageDir, "..", "..");
+export const PUBLIC_CV_DIR = path.join(
+  REPO_ROOT,
+  "apps",
+  "web",
+  "public",
+  CV_PUBLIC_DIR,
+);
+export const CV_STAMP_FILE = path.join(packageDir, "cv-stamp.json");
+
+export interface CvStamp {
+  inputHash: string;
+  files: Record<string, string>;
+}
+
+function collectFiles(target: string): string[] {
+  if (!existsSync(target)) return [];
+  const entries = readdirSync(target, { withFileTypes: true }).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+  return entries.flatMap((entry) => {
+    const full = path.join(target, entry.name);
+    if (entry.isDirectory()) return collectFiles(full);
+    return [full];
+  });
+}
+
+/**
+ * Files whose contents affect the published public CVs.
+ * Also used by `.githooks/pre-commit` to skip regeneration on unrelated commits.
+ */
+export function publicCvInputPaths(): string[] {
+  return [
+    path.join(REPO_ROOT, "packages", "content", "cvs", "generic.md"),
+    ...collectFiles(path.join(REPO_ROOT, "packages", "content", "src")),
+    ...collectFiles(
+      path.join(REPO_ROOT, "packages", "documents", "src", "templates"),
+    ),
+    ...collectFiles(
+      path.join(REPO_ROOT, "packages", "documents", "src", "pdf"),
+    ),
+    ...collectFiles(
+      path.join(REPO_ROOT, "packages", "documents", "src", "engine"),
+    ),
+    path.join(REPO_ROOT, "packages", "documents", "src", "render", "labels.ts"),
+    path.join(REPO_ROOT, "packages", "ui", "src", "theme.css"),
+  ].sort();
+}
+
+export function sha256(buf: Buffer | string): string {
+  return createHash("sha256").update(buf).digest("hex");
+}
+
+/** Deterministic SHA-256 hash over every input that affects the public CVs. */
+export function computePublicCvInputHash(): string {
+  const hash = createHash("sha256");
+  hash.update(`source-sans-3:${getSourceSansVersion()}\n`);
+  for (const file of publicCvInputPaths()) {
+    const rel = path.relative(REPO_ROOT, file).replace(/\\/g, "/");
+    hash.update(`FILE:${rel}\n`);
+    // Normalize CRLF → LF so hashes match identically on Windows and Linux CI.
+    const text = readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+    hash.update(text);
+    hash.update("\n");
+  }
+  return hash.digest("hex");
+}
+
+export function readCvStamp(): CvStamp | null {
+  if (!existsSync(CV_STAMP_FILE)) return null;
+  try {
+    return JSON.parse(readFileSync(CV_STAMP_FILE, "utf8")) as CvStamp;
+  } catch {
+    return null;
+  }
+}
+
+export function writeCvStamp(stamp: CvStamp): void {
+  writeFileSync(CV_STAMP_FILE, `${JSON.stringify(stamp, null, 2)}\n`);
+}
+
+export function isPublicCvUpToDate(): {
+  upToDate: boolean;
+  reason?: string;
+  inputHash: string;
+} {
+  const inputHash = computePublicCvInputHash();
+  const stamp = readCvStamp();
+  if (!stamp) {
+    return { upToDate: false, reason: "cv-stamp.json is missing", inputHash };
+  }
+  if (stamp.inputHash !== inputHash) {
+    return {
+      upToDate: false,
+      reason: `input hash changed (stamp=${stamp.inputHash.slice(0, 12)}, current=${inputHash.slice(0, 12)})`,
+      inputHash,
+    };
+  }
+  for (const locale of locales) {
+    const name = cvFileName(locale);
+    const full = path.join(PUBLIC_CV_DIR, name);
+    if (!existsSync(full)) {
+      return { upToDate: false, reason: `${name} is missing`, inputHash };
+    }
+    const actualHash = sha256(readFileSync(full));
+    if (stamp.files[name] !== actualHash) {
+      return {
+        upToDate: false,
+        reason: `${name} hash does not match cv-stamp.json`,
+        inputHash,
+      };
+    }
+  }
+  return { upToDate: true, inputHash };
+}

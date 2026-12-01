@@ -9,9 +9,8 @@
 **/next-env.d.ts
 **/*.tsbuildinfo
 
-# Generated CVs (will become committed + hashed once HTML/Tailwind PDF pipeline is active)
+# Legacy generated CV folder (public CVs live committed in apps/web/public/cv/)
 /public/cv/
-/apps/web/public/cv/
 
 # Local files
 /private

@@ -87,14 +87,17 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-doc-ink: #111111;
+  --color-doc-muted: #444444;
+  --color-doc-rule: #bbbbbb;
 
   /* Typography */
   --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
   --font-display:
     var(--font-bricolage), var(--font-figtree), system-ui, sans-serif;
   --font-document:
-    var(--font-source-sans), "Source Sans 3", ui-sans-serif, system-ui,
-    sans-serif;
+    var(--font-source-sans, "Source Sans 3"), "Source Sans 3", ui-sans-serif,
+    system-ui, sans-serif;
 
   --text-body: 1.0625rem;
   --text-body--line-height: 1.65;

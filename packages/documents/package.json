@@ -5,18 +5,25 @@
   "type": "module",
   "exports": {
     ".": "./src/index.tsx",
+    "./templates": "./src/templates/index.ts",
     "./engine/types": "./src/engine/types.ts",
     "./engine/variant": "./src/engine/variant.ts",
     "./engine/letter": "./src/engine/letter.ts",
     "./engine/scaffold": "./src/engine/scaffold.ts",
+    "./pdf/browser": "./src/pdf/browser.ts",
+    "./pdf/inspect": "./src/pdf/inspect.ts",
+    "./pdf/stamp": "./src/pdf/stamp.ts",
+    "./render/labels": "./src/render/labels.ts",
     "./render/theme": "./src/render/theme.ts"
   },
   "dependencies": {
     "@portfolio/content": "*",
     "@portfolio/ui": "*",
-    "@react-pdf/renderer": "^4.9.0"
+    "@react-pdf/renderer": "^4.9.0",
+    "pdf-lib": "^1.17.1"
   },
   "peerDependencies": {
-    "react": "^19.0.0"
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
   }
 }

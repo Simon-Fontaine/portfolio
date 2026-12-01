@@ -1,0 +1,17 @@
+#!/usr/bin/env sh
+# Fast pre-commit hook: regenerate committed public CVs ONLY when CV inputs are staged.
+
+STAGED=$(git diff --cached --name-only --diff-filter=ACMR)
+if [ -z "$STAGED" ]; then
+  exit 0
+fi
+
+NEEDS_CV=$(printf '%s\n' "$STAGED" | grep -E '^(packages/content/cvs/generic\.md|packages/content/src/|packages/documents/src/(templates|pdf|engine)/|packages/documents/src/render/labels\.ts|packages/ui/src/theme\.css|package-lock\.json)' || true)
+
+if [ -z "$NEEDS_CV" ]; then
+  exit 0
+fi
+
+echo "CV inputs staged — verifying public CVs..."
+npm run cv
+git add apps/web/public/cv/Simon_Fontaine_CV_FR.pdf apps/web/public/cv/Simon_Fontaine_CV_EN.pdf packages/documents/cv-stamp.json

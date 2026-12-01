@@ -1,30 +1,21 @@
 /**
- * Document generator: CV variants and cover letters → PDF.
+ * Document generator: CV variants and cover letters → PDF (Tailwind CSS print + Playwright).
  *
- *   npm run cv                          the published CV → public/cv/ (runs before dev and build)
+ *   npm run cv [-- --force]             published CV → apps/web/public/cv/ + cv-stamp.json
  *   npm run doc -- list                 CV variants and letters found
  *   npm run doc -- all                  every CV variant and every letter → out/
  *   npm run doc -- cv [id] [--lang fr]  one variant (default: all of them) → out/cvs/
  *   npm run doc -- letter <id>          one letter from private/letters/ → out/letters/
- *   npm run doc -- new cv <id>          start a CV variant in src/content/cvs/
+ *   npm run doc -- new cv <id>          start a CV variant in packages/content/cvs/
  *   npm run doc -- new letter <id>      start a letter in private/letters/
  *
  * The phone number is read from CV_PHONE in `.env.local`. It is added to
- * everything written to `out/`, and never to the published CV in `public/`.
- *
- * Output names come from the `name` field of each file, so generating again
- * overwrites the previous version.
+ * everything written to `out/`, and never to the published CV in `apps/web/public/`.
  */
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import {
-  CV_PUBLIC_DIR,
-  isLocale,
-  type Locale,
-  locales,
-} from "@portfolio/content";
+import { cvFileName, isLocale, type Locale, locales } from "@portfolio/content";
 import { CVS_DIR } from "@portfolio/content/master";
 import { DocError } from "@portfolio/content/read";
 import {
@@ -37,20 +28,25 @@ import {
 import { isNewId, letterTemplate, variantTemplate } from "./engine/scaffold";
 import type { CvVariant, Letter, PrivateDetails } from "./engine/types";
 import { findVariant, loadVariants } from "./engine/variant";
-import { countPdfPages, renderCv, renderLetter } from "./index";
+import {
+  closePdfBrowser,
+  countPdfPages,
+  renderCv,
+  renderLetter,
+} from "./index";
+import {
+  isPublicCvUpToDate,
+  PUBLIC_CV_DIR,
+  REPO_ROOT,
+  sha256,
+  writeCvStamp,
+} from "./pdf/stamp";
 
-const root = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "..",
-  "..",
-);
-const rel = (file: string) => path.relative(root, file);
-const OUT_DIR = path.join(root, "out");
-const WEB_PUBLIC_DIR = path.join(root, "apps", "web", "public");
+const rel = (file: string) => path.relative(REPO_ROOT, file);
+const OUT_DIR = path.join(REPO_ROOT, "out");
 
 function readDetails(): PrivateDetails {
-  const env = path.join(root, ".env.local");
+  const env = path.join(REPO_ROOT, ".env.local");
   if (existsSync(env)) process.loadEnvFile(env);
   const phone = process.env.CV_PHONE?.trim() || undefined;
   if (!phone)
@@ -68,9 +64,10 @@ async function save(file: string, pdf: Buffer, label: string, started: number) {
     `✓ ${rel(file)} (${pages} page${pages > 1 ? "s" : ""}, ${Math.round(pdf.length / 1024)} KB, ${Math.round(performance.now() - started)} ms)`,
   );
   if (pages > 1) console.warn(`  ⚠ ${label} no longer fits on one page.`);
+  return pdf;
 }
 
-/** Writes a CV to `dir`. Only `out/` gets private details; `public/` never does. */
+/** Writes a CV to `dir`. Only `out/` gets private details; `apps/web/public/` never does. */
 async function buildCv(
   variant: CvVariant,
   locale: Locale,
@@ -79,7 +76,7 @@ async function buildCv(
 ) {
   const started = performance.now();
   const pdf = await renderCv(variant, locale, details);
-  await save(
+  return save(
     path.join(dir, `${variant.name}_${locale.toUpperCase()}.pdf`),
     pdf,
     `The ${locale.toUpperCase()} CV "${variant.id}" (select fewer entries or shorten some text)`,
@@ -122,12 +119,12 @@ function usage() {
   console.log(
     [
       "Usage:",
-      "  npm run cv                           published CV → public/cv/",
+      "  npm run cv [-- --force]              published CV → apps/web/public/cv/ + stamp",
       "  npm run doc -- list",
       "  npm run doc -- all                   everything → out/",
       "  npm run doc -- cv [id] [--lang fr]   → out/cvs/",
       "  npm run doc -- letter <id>           → out/letters/",
-      "  npm run doc -- new cv <id>           new file in src/content/cvs/",
+      "  npm run doc -- new cv <id>           new file in packages/content/cvs/",
       "  npm run doc -- new letter <id>       new file in private/letters/",
     ].join("\n"),
   );
@@ -136,6 +133,12 @@ function usage() {
 async function main() {
   const args = process.argv.slice(2);
   const command = args.shift() ?? "help";
+  const force = args.includes("--force") || args.includes("--rebuild");
+  for (const flag of ["--force", "--rebuild"]) {
+    const idx = args.indexOf(flag);
+    if (idx >= 0) args.splice(idx, 1);
+  }
+
   const langIndex = args.indexOf("--lang");
   const lang = langIndex >= 0 ? args.splice(langIndex, 2)[1] : undefined;
   if (langIndex >= 0 && !(lang && isLocale(lang)))
@@ -149,7 +152,7 @@ async function main() {
     case "publish": {
       if (!published)
         throw new Error(
-          "No CV variant has `publish: true` in src/content/cvs/.",
+          "No CV variant has `publish: true` in packages/content/cvs/.",
         );
       const missing = locales.filter((l) => !published.languages.includes(l));
       if (missing.length)
@@ -157,10 +160,25 @@ async function main() {
           published.file,
           `the published CV needs every site language (missing: ${missing.join(", ")})`,
         );
+
+      const status = isPublicCvUpToDate();
+      if (!force && status.upToDate) {
+        console.log(
+          `Public CVs are already up to date (input hash ${status.inputHash.slice(0, 12)}).`,
+        );
+        break;
+      }
+
       // Public: never any private details.
-      const dir = path.join(WEB_PUBLIC_DIR, CV_PUBLIC_DIR);
-      for (const locale of locales) await buildCv(published, locale, dir, {});
-      console.log("Published CV generated (no private details).");
+      const files: Record<string, string> = {};
+      for (const locale of locales) {
+        const pdf = await buildCv(published, locale, PUBLIC_CV_DIR, {});
+        files[cvFileName(locale)] = sha256(pdf);
+      }
+      writeCvStamp({ inputHash: status.inputHash, files });
+      console.log(
+        `Published CVs generated (no private details; stamp ${status.inputHash.slice(0, 12)}).`,
+      );
       break;
     }
     case "cv": {
@@ -228,7 +246,7 @@ async function main() {
       const letters = loadLetters();
       const width =
         Math.max(...[...variants, ...letters].map((d) => d.id.length)) + 2;
-      console.log("CV variants (src/content/cvs/):");
+      console.log("CV variants (packages/content/cvs/):");
       for (const v of variants)
         console.log(
           `  ${v.id.padEnd(width)}${v.name}_<LANG>.pdf  [${v.languages.join(", ")}]${v.publish ? "  (published)" : ""}`,
@@ -247,7 +265,11 @@ async function main() {
   }
 }
 
-main().catch((error) => {
+try {
+  await main();
+} catch (error) {
   console.error(error instanceof Error ? error.message : error);
-  process.exit(1);
-});
+  process.exitCode = 1;
+} finally {
+  await closePdfBrowser();
+}
