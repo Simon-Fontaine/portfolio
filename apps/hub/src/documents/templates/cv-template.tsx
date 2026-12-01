@@ -84,7 +84,10 @@ function CvEntry({
   highlights?: string[];
 }) {
   return (
-    <article className="mb-[5pt] last:mb-0 break-inside-avoid">
+    <article
+      data-entry={title}
+      className="mb-[5pt] last:mb-0 break-inside-avoid"
+    >
       <div className="flex items-baseline justify-between gap-[12pt]">
         <div className="min-w-0 flex-1">
           <LinkedText url={titleUrl} className="text-[10.2pt] font-bold">
@@ -223,7 +226,11 @@ export function CvTemplate({
         return (
           <CvSection key={id} title={labels.sections.skills}>
             {skillLines.map((line) => (
-              <p key={line.label} className="mt-0 mb-[1.4pt] last:mb-0">
+              <p
+                key={line.label}
+                data-entry={line.label}
+                className="mt-0 mb-[1.4pt] last:mb-0"
+              >
                 <strong className="font-bold">
                   {line.label}
                   {labels.colon}

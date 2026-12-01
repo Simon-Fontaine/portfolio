@@ -530,7 +530,6 @@ describe("Forem report HTML/Tailwind PDF", () => {
       periodText: "du 04/08/2026 au 01/12/2026",
       generatedFormatted: "01/12/2026",
       summary: ["1 candidature", "1 autre démarche"],
-      weekly: [{ week: "2026-W32", applications: 1, activities: 1 }],
       applications: [
         {
           number: 1,
@@ -574,7 +573,8 @@ describe("Forem report HTML/Tailwind PDF", () => {
     assert.ok(info.fonts.some((font) => /SourceSans3/i.test(font)));
     assert.deepEqual(info.forbiddenAtsChars, []);
     assert.match(info.text, /Acme S\.A\./);
-    assert.match(info.text, /Répartition par semaine/);
+    assert.match(info.text, /Inscription/);
+    assert.doesNotMatch(info.text, /par semaine/i);
   });
 });
 

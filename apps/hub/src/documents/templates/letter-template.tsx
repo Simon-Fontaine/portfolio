@@ -95,13 +95,17 @@ export function LetterTemplate({
         <p
           // biome-ignore lint/suspicious/noArrayIndexKey: ordered letter paragraphs
           key={`${index}-${paragraph.slice(0, 24)}`}
+          data-entry={`Paragraphe ${index + 1}`}
           className="mt-[9pt] mb-0"
         >
           <InlineMarkdown text={paragraph} />
         </p>
       ))}
 
-      <div className="break-inside-avoid">
+      <div
+        className="break-inside-avoid"
+        data-entry="Formule de politesse et signature"
+      >
         <p className="mt-[14pt] mb-0">
           {letter.closing ?? labels.letter.closing}
         </p>

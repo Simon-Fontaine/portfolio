@@ -1,6 +1,12 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 export type A4Preset = "cv" | "letter";
 
@@ -33,6 +39,8 @@ export interface PageFitState {
   overflowPx: number;
   maxContentPx: number;
   contentHeightPx: number;
+  /** Labels (`data-entry`) of the elements that do not end on page 1. */
+  overflowing?: string[];
 }
 
 export function maxPrintableHeightPx(preset: A4Preset): number {
@@ -56,9 +64,9 @@ export function computePageFit(
 }
 
 /**
- * WYSIWYG A4 paper preview frame for the Document Studio.
- * Renders the exact same Tailwind template used by Playwright PDF export and
- * reports live 1-page fit measurements as the user edits.
+ * A4 paper preview: renders the same Tailwind template as the PDF and reports,
+ * after every render, whether it fits on one page and which entries do not.
+ * `scale` shrinks the paper; the frame takes the scaled size in the layout.
  */
 export function A4PreviewFrame({
   preset,
@@ -73,26 +81,60 @@ export function A4PreviewFrame({
 }) {
   const contentRef = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState<PageFitState>(() => computePageFit(0, preset));
-
+  const lastKey = useRef("");
+  const onFit = useRef(onFitChange);
+  onFit.current = onFitChange;
   const pad = PRESET_PADDING[preset];
 
+  const measure = useCallback(() => {
+    const el = contentRef.current;
+    if (!el) return;
+    const next = computePageFit(el.scrollHeight, preset);
+    if (!next.fitsOnePage) {
+      const top = el.getBoundingClientRect().top;
+      const ratio = el.getBoundingClientRect().height / el.offsetHeight || 1;
+      next.overflowing = Array.from(
+        el.querySelectorAll<HTMLElement>("[data-entry]"),
+      )
+        .filter(
+          (node) =>
+            (node.getBoundingClientRect().bottom - top) / ratio >
+            next.maxContentPx + 1,
+        )
+        .map((node) => node.dataset.entry ?? "");
+    }
+    const key = JSON.stringify([
+      next.overflowPx,
+      next.contentHeightPx,
+      next.overflowing,
+    ]);
+    if (key === lastKey.current) return;
+    lastKey.current = key;
+    setFit(next);
+    onFit.current?.(next);
+  }, [preset]);
+
+  // After every render (content changes) and when fonts or size settle.
+  useEffect(() => {
+    measure();
+  });
   useEffect(() => {
     const el = contentRef.current;
     if (!el) return;
-    const measure = () => {
-      const next = computePageFit(el.scrollHeight, preset);
-      setFit(next);
-      onFitChange?.(next);
-    };
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     void document.fonts?.ready.then(measure);
-    measure();
     return () => observer.disconnect();
-  }, [preset, onFitChange]);
+  }, [measure]);
 
   return (
-    <div className="relative overflow-auto">
+    <div
+      className="relative"
+      style={{
+        width: `calc(210mm * ${scale})`,
+        height: `calc(max(297mm, ${Math.ceil(fit.contentHeightPx + ((pad.topPt + pad.bottomPt) * 4) / 3)}px) * ${scale})`,
+      }}
+    >
       <div
         style={{
           transform: scale === 1 ? undefined : `scale(${scale})`,
@@ -100,15 +142,19 @@ export function A4PreviewFrame({
           width: "210mm",
           minHeight: "297mm",
         }}
-        className={`relative bg-white shadow-md ring-1 ring-border print:w-full print:min-h-0 print:p-0 print:shadow-none print:ring-0 ${pad.className}`}
+        className={`print-document absolute top-0 left-0 bg-white text-left shadow-md ring-1 ring-border ${pad.className}`}
       >
         <div ref={contentRef}>{children}</div>
         {!fit.fitsOnePage && (
           <div
             aria-hidden="true"
             style={{ top: "297mm" }}
-            className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-danger print:hidden"
-          />
+            className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-danger"
+          >
+            <span className="absolute right-2 -top-6 rounded bg-danger px-1.5 text-xs text-white">
+              fin de la page 1
+            </span>
+          </div>
         )}
       </div>
     </div>

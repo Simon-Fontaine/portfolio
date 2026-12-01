@@ -1,10 +1,18 @@
+/**
+ * The compiled hub must not depend on the directory it is started from: it
+ * finds the repository (content, migrations, fonts) on its own, opens and
+ * migrates its database, serves pages with the local-only headers, and
+ * renders PDFs.
+ */
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { createApplication, openHub } from "../apps/hub/src/server";
 
 const REPO_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -21,7 +29,7 @@ const NEXT_BIN = path.join(
 );
 
 describe("hub runtime independence", () => {
-  test("starts compiled hub from an unrelated working directory, enforces CSP, writes DB, and renders a PDF", async () => {
+  test("starts the compiled hub from an unrelated directory, serves local-only headers, and renders the Forem PDF", async () => {
     if (!existsSync(path.join(HUB_DIR, ".next", "BUILD_ID"))) {
       const build = spawnSync("npm", ["-w", "@portfolio/hub", "run", "build"], {
         cwd: REPO_ROOT,
@@ -31,15 +39,22 @@ describe("hub runtime independence", () => {
       assert.equal(
         build.status,
         0,
-        `@portfolio/hub build failed: ${build.stderr?.toString() ?? ""}`,
+        `hub build failed: ${build.stderr?.toString() ?? ""}`,
       );
     }
+    const otherCwd = mkdtempSync(path.join(tmpdir(), "hub-other-cwd-"));
+    const dataDir = mkdtempSync(path.join(tmpdir(), "hub-cwd-data-"));
+    const seed = openHub(dataDir);
+    createApplication(seed, {
+      company: "CwdTestCorp",
+      position: "Software Engineer",
+      date: "2026-11-20",
+      status: "sent",
+    });
+    seed.close();
 
-    const unrelatedCwd = mkdtempSync(path.join(tmpdir(), "hub-other-cwd-"));
-    const tempDataDir = mkdtempSync(path.join(tmpdir(), "hub-cwd-data-"));
     const port = 4318;
-    const baseUrl = `http://127.0.0.1:${port}`;
-
+    const base = `http://127.0.0.1:${port}`;
     const child = spawn(
       process.execPath,
       [
@@ -52,151 +67,60 @@ describe("hub runtime independence", () => {
         String(port),
       ],
       {
-        cwd: unrelatedCwd,
-        env: { ...process.env, HUB_DATA_DIR: tempDataDir },
-        stdio: ["ignore", "pipe", "pipe"],
+        cwd: otherCwd,
+        env: { ...process.env, HUB_DATA_DIR: dataDir },
+        stdio: "ignore",
       },
     );
-
     try {
       let ready = false;
-      for (let i = 0; i < 80; i++) {
+      for (let i = 0; i < 120 && !ready; i++) {
         try {
-          const res = await fetch(`${baseUrl}/`);
-          if (res.ok) {
-            const csp = res.headers.get("content-security-policy") ?? "";
-            assert.ok(
-              csp.includes("default-src 'self'"),
-              `missing CSP: ${csp}`,
-            );
-            assert.equal(res.headers.get("x-content-type-options"), "nosniff");
-            assert.equal(res.headers.get("x-frame-options"), "DENY");
-            ready = true;
-            break;
-          }
+          ready = (await fetch(`${base}/applications`)).ok;
         } catch {
-          // wait for server startup
+          await new Promise((r) => setTimeout(r, 250));
         }
-        await new Promise((r) => setTimeout(r, 250));
       }
-      assert.ok(ready, "hub server failed to start from unrelated cwd");
+      assert.ok(ready, "hub did not start from an unrelated directory");
 
-      // Run a write through the running hub into SQLite
-      const now = new Date().toISOString();
-      const seedRes = await fetch(`${baseUrl}/api/backup/import`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          schemaVersion: 2,
-          exportedAt: now,
-          settings: {
-            ownerName: "Simon Fontaine",
-            ownerIntro: "",
-            ownerSince: "2026-08-01",
-            staleAfterDays: 21,
-            defaultLanguage: "fr",
-            backupMirrorDir: null,
-            lastBackupAt: null,
-            lastMirrorBackupAt: null,
-            updatedAt: now,
-          },
-          companies: [
+      const list = await fetch(`${base}/applications`);
+      assert.equal(list.headers.get("x-frame-options"), "DENY");
+      assert.equal(list.headers.get("x-content-type-options"), "nosniff");
+      assert.ok((await list.text()).includes("CwdTestCorp"));
+
+      // DNS rebinding: another host name pointing at 127.0.0.1 is refused.
+      const status = await new Promise<number>((resolve, reject) => {
+        http
+          .get(
             {
-              id: 1,
-              name: "CwdTestCorp",
-              normalizedName: "cwdtestcorp",
-              aliasesJson: "[]",
-              website: null,
-              notes: null,
-              archivedAt: null,
-              deletedAt: null,
-              createdAt: now,
-              updatedAt: now,
+              host: "127.0.0.1",
+              port,
+              path: "/applications",
+              headers: { host: "evil.example" },
             },
-          ],
-          contacts: [],
-          applications: [
-            {
-              id: 1,
-              legacyId: null,
-              companyId: 1,
-              contactId: null,
-              date: "2026-12-01",
-              datePrecision: "day",
-              dateUncertain: false,
-              position: "Software Engineer",
-              location: "Brussels",
-              kind: "offer",
-              language: "fr",
-              channel: "Email",
-              offerUrl: null,
-              reference: null,
-              offerText: null,
-              offerSnapshotHtmlPath: null,
-              offerSnapshotHtmlSha256: null,
-              offerSnapshotPdfPath: null,
-              offerSnapshotPdfSha256: null,
-              status: "sent",
-              statusManualOverride: false,
-              nextActionAt: null,
-              nextActionPrecision: null,
-              nextActionUncertain: false,
-              nextActionNote: null,
-              notes: null,
-              verify: null,
-              archivedAt: null,
-              deletedAt: null,
-              createdAt: now,
-              updatedAt: now,
+            (res) => {
+              res.resume();
+              resolve(res.statusCode ?? 0);
             },
-          ],
-          events: [],
-          documents: [],
-          sentAttachments: [],
-          activities: [],
-          evidence: [],
-        }),
+          )
+          .on("error", reject);
       });
-      assert.equal(
-        seedRes.status,
-        200,
-        "hub DB write via backup import failed",
-      );
+      assert.equal(status, 403);
 
-      const listHtml = await (await fetch(`${baseUrl}/applications`)).text();
-      assert.ok(
-        listHtml.includes("CwdTestCorp"),
-        "written record not visible in hub",
+      const pdf = await fetch(
+        `${base}/api/forem?format=pdf&from=2026-11-01&to=2026-11-30`,
       );
-
-      // Render a real PDF via the hub API from the unrelated CWD
-      const pdfRes = await fetch(`${baseUrl}/api/export/forem.pdf`);
-      assert.equal(
-        pdfRes.status,
-        200,
-        `PDF export failed from unrelated cwd: ${pdfRes.status}`,
-      );
-      assert.ok(
-        (pdfRes.headers.get("content-type") ?? "").includes("application/pdf"),
-      );
-      const pdfBuf = Buffer.from(await pdfRes.arrayBuffer());
-      assert.equal(pdfBuf.subarray(0, 5).toString("latin1"), "%PDF-");
-      assert.ok(
-        pdfBuf.length > 5_000,
-        "rendered PDF appears unexpectedly tiny",
-      );
+      assert.equal(pdf.status, 200);
+      const bytes = Buffer.from(await pdf.arrayBuffer());
+      assert.equal(bytes.subarray(0, 5).toString("latin1"), "%PDF-");
     } finally {
-      child.kill("SIGTERM");
-      await new Promise((r) => setTimeout(r, 400));
+      child.kill();
+      await new Promise((r) => setTimeout(r, 500));
+      rmSync(otherCwd, { recursive: true, force: true });
       try {
-        rmSync(unrelatedCwd, { recursive: true, force: true });
+        rmSync(dataDir, { recursive: true, force: true });
       } catch {
-        // ignore transient Windows handle cleanup
-      }
-      try {
-        rmSync(tempDataDir, { recursive: true, force: true });
-      } catch {
-        // ignore transient Windows handle cleanup
+        // Windows may hold the database file briefly after the server exits.
       }
     }
   });

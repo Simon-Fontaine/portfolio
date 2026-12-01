@@ -1,5 +1,5 @@
 /**
- * Company name normalization and repeat/duplicate detection.
+ * Company names compared for repeat detection.
  * Recognizes the same company despite accents, case, parenthetical divisions,
  * and Belgian/EU legal forms (`S.A.`, `SRL`, `ASBL`, `NV`, `BV`, `Belgium`, …).
  */
@@ -27,29 +27,7 @@ export function normalizeCompanyName(name: string): string {
   );
 }
 
-export function normalizeAliasList(aliases: string[]): string[] {
-  return [...new Set(aliases.map((a) => a.trim()).filter(Boolean))];
-}
-
-export function matchesCompanyKey(
-  candidateName: string,
-  company: { normalizedName: string; aliases: string[] },
-): boolean {
-  const key = normalizeCompanyName(candidateName);
-  if (!key) return false;
-  if (key === company.normalizedName) return true;
-  return company.aliases.some((alias) => normalizeCompanyName(alias) === key);
-}
-
-/** Normalize free-text query for accent-insensitive FTS5 matching. */
-export function buildFtsMatchQuery(raw: string): string | null {
-  const tokens = stripDiacritics(raw)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()
-    .split(/\s+/)
-    .filter((t) => t.length > 0);
-  if (tokens.length === 0) return null;
-  // Prefix match every token so typing "Mutu" or "dev" finds "Mutualité", "Développeur".
-  return tokens.map((t) => `${t}*`).join(" ");
+/** Accent- and case-insensitive text for filtering lists. */
+export function searchKey(text: string): string {
+  return stripDiacritics(text).toLowerCase();
 }

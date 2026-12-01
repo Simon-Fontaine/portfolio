@@ -1,281 +1,185 @@
+/**
+ * Files attached to an application or an activity, stored inside the
+ * database: what was sent (with provenance) and proofs (confirmations,
+ * screenshots, e-mails). Never rendered as HTML by the hub.
+ */
 import { createHash } from "node:crypto";
-import {
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
 import path from "node:path";
+import { and, eq, isNull } from "drizzle-orm";
+import { nowIso } from "./dates";
+import type { HubContext } from "./db";
+import { type FileKind, type FileRole, files, type Provenance } from "./schema";
 
-export type FileBucket = "sent" | "evidence" | "snapshots" | "documents";
+export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
-export interface StoredFileMeta {
-  relPath: string;
-  sha256: string;
-  sizeBytes: number;
-}
+const TYPES: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".eml": "message/rfc822",
+  ".msg": "application/vnd.ms-outlook",
+  ".txt": "text/plain",
+  ".docx":
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".odt": "application/vnd.oasis.opendocument.text",
+};
+export const ACCEPTED_EXTENSIONS = Object.keys(TYPES).join(",");
 
-export const DEFAULT_MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MiB
-
-export function getMaxUploadBytes(): number {
-  const raw = process.env.HUB_MAX_UPLOAD_BYTES?.trim();
-  if (raw) {
-    const parsed = Number.parseInt(raw, 10);
-    if (Number.isFinite(parsed) && parsed > 0) return parsed;
-  }
-  return DEFAULT_MAX_UPLOAD_BYTES;
-}
-
-export const ALLOWED_EVIDENCE_EXTENSIONS = new Set([
-  ".pdf",
-  ".png",
-  ".jpg",
-  ".jpeg",
-  ".webp",
-  ".gif",
-  ".txt",
-  ".md",
-  ".csv",
-  ".eml",
-  ".msg",
-  ".html",
-  ".htm",
-  ".docx",
-  ".xlsx",
-  ".json",
-  ".zip",
-]);
-
-export const ALLOWED_EMAIL_EXTENSIONS = new Set([".eml", ".msg"]);
-export const ALLOWED_BACKUP_EXTENSIONS = new Set([".json", ".zip"]);
-
-export const ALLOWED_EVIDENCE_MIMES = new Set([
+/** Types the browser may show inline (others are always downloaded). */
+export const INLINE_TYPES = new Set([
   "application/pdf",
   "image/png",
   "image/jpeg",
   "image/webp",
-  "image/gif",
   "text/plain",
-  "text/markdown",
-  "text/csv",
-  "text/html",
-  "message/rfc822",
-  "application/vnd.ms-outlook",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  "application/json",
-  "application/zip",
-  "application/x-zip-compressed",
-  "application/octet-stream",
-  "",
 ]);
 
-export class UploadValidationError extends Error {
-  readonly statusCode: number;
-  constructor(message: string, statusCode = 400) {
-    super(message);
-    this.name = "UploadValidationError";
-    this.statusCode = statusCode;
-  }
-}
-
-export function sha256Buffer(data: Buffer): string {
+export function sha256(data: Buffer) {
   return createHash("sha256").update(data).digest("hex");
 }
 
-/**
- * Strip path traversal, directory separators, drive letters, and control characters
- * from any untrusted filename. Never trust the returned name as a path directly.
- */
-export function sanitizeFilename(filename: string): string {
-  const withoutNull = filename.replaceAll("\0", "").trim();
-  // Split across both POSIX and Windows separators and take the final segment.
-  const segments = withoutNull
-    .replace(/^[A-Za-z]:/, "")
-    .split(/[\\/]+/)
-    .filter((seg) => seg.length > 0 && seg !== "." && seg !== "..");
-  const last = segments[segments.length - 1] ?? "";
-  const cleaned = last
-    .replace(/^[A-Za-z]:/, "")
-    .replace(/\.\.+/g, ".")
-    .replace(/[^a-zA-Z0-9._-]+/g, "_")
-    .replace(/^[._]+|[._]+$/g, "")
-    .slice(0, 120);
-  return cleaned || "file.bin";
-}
-
-/** Extract a safe lowercase extension (`.pdf`, `.png`, etc.) or `.bin`. */
-export function safeFileExtension(filename: string): string {
-  const safe = sanitizeFilename(filename);
-  const ext = path.posix.extname(safe).toLowerCase();
-  if (/^\.[a-z0-9]{1,10}$/.test(ext)) return ext;
-  return ".bin";
-}
-
-export function validateUploadFile(options: {
-  filename: string;
-  mimeType?: string;
-  sizeBytes: number;
-  maxBytes?: number;
-  mode?: "evidence" | "email" | "backup";
-}): { sanitizedFilename: string; extension: string } {
-  const maxBytes = options.maxBytes ?? getMaxUploadBytes();
-  if (options.sizeBytes > maxBytes) {
-    const limitMb = (maxBytes / (1024 * 1024)).toFixed(1);
-    throw new UploadValidationError(
-      `File "${sanitizeFilename(options.filename)}" exceeds maximum upload size of ${limitMb} MB.`,
-      413,
-    );
-  }
-
-  const sanitizedFilename = sanitizeFilename(options.filename);
-  const ext = path.posix.extname(sanitizedFilename).toLowerCase();
-  const mode = options.mode ?? "evidence";
-
-  if (mode === "email") {
-    if (!ALLOWED_EMAIL_EXTENSIONS.has(ext)) {
-      throw new UploadValidationError(
-        `Unsupported email file extension "${ext || "(none)"}". Allowed: .eml, .msg.`,
-        400,
-      );
-    }
-    return { sanitizedFilename, extension: ext };
-  }
-
-  if (mode === "backup") {
-    if (!ALLOWED_BACKUP_EXTENSIONS.has(ext)) {
-      throw new UploadValidationError(
-        `Unsupported backup file extension "${ext || "(none)"}". Allowed: .json, .zip.`,
-        400,
-      );
-    }
-    return { sanitizedFilename, extension: ext };
-  }
-
-  if (!ALLOWED_EVIDENCE_EXTENSIONS.has(ext)) {
-    throw new UploadValidationError(
-      `File type "${ext || "(none)"}" is not allowed for upload.`,
-      400,
-    );
-  }
-
-  const normalizedMime = (options.mimeType ?? "")
-    .split(";")[0]
+/** A safe display/download name: no path, no control characters. */
+export function safeFilename(name: string, fallback = "fichier"): string {
+  const base = path
+    .basename(name.replace(/\\/g, "/"))
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: strip control characters
+    .replace(/[\u0000-\u001f\u007f<>:"/\\|?*]+/g, "_")
+    .replace(/^\.+/, "")
     .trim()
-    .toLowerCase();
-  if (normalizedMime && !ALLOWED_EVIDENCE_MIMES.has(normalizedMime)) {
-    throw new UploadValidationError(
-      `MIME type "${normalizedMime}" is not allowed for upload.`,
-      400,
-    );
-  }
+    .slice(0, 150);
+  return base || fallback;
+}
 
-  return { sanitizedFilename, extension: ext };
+export function checkUpload(filename: string, size: number) {
+  const ext = path.extname(filename).toLowerCase();
+  const mime = TYPES[ext];
+  if (!mime)
+    throw new Error(
+      `Type de fichier refusé (${ext || "sans extension"}). Acceptés : ${ACCEPTED_EXTENSIONS}`,
+    );
+  if (size > MAX_UPLOAD_BYTES)
+    throw new Error("Fichier trop lourd (25 Mo maximum).");
+  if (size === 0) throw new Error("Fichier vide.");
+  return { mime, filename: safeFilename(filename) };
+}
+
+export interface NewFile {
+  applicationId?: number | null;
+  activityId?: number | null;
+  documentId?: number | null;
+  role: FileRole;
+  kind?: FileKind;
+  label: string;
+  filename: string | null;
+  mime: string | null;
+  data: Buffer | null;
+  provenance?: Provenance | null;
+  provenanceNote?: string | null;
+  sentAt?: string | null;
+}
+
+export function addFile(ctx: HubContext, file: NewFile) {
+  if (file.role === "sent" && !file.provenance)
+    throw new Error("A sent file needs a provenance.");
+  if (file.provenance === "original" && !file.data)
+    throw new Error("An original needs its bytes.");
+  return ctx.db
+    .insert(files)
+    .values({
+      applicationId: file.applicationId ?? null,
+      activityId: file.activityId ?? null,
+      documentId: file.documentId ?? null,
+      role: file.role,
+      kind: file.kind ?? "other",
+      label: file.label.trim() || file.filename || "Fichier",
+      filename: file.filename,
+      mime: file.mime,
+      data: file.data,
+      sha256: file.data ? sha256(file.data) : null,
+      size: file.data?.length ?? null,
+      provenance: file.role === "sent" ? (file.provenance ?? null) : null,
+      provenanceNote: file.provenanceNote ?? null,
+      sentAt: file.sentAt ?? null,
+      createdAt: nowIso(),
+    })
+    .returning({ id: files.id })
+    .get();
+}
+
+export function getFile(ctx: HubContext, id: number) {
+  const row = ctx.db.select().from(files).where(eq(files.id, id)).get();
+  return row && !row.deletedAt ? row : null;
+}
+
+export function listActivityFiles(ctx: HubContext) {
+  return ctx.db
+    .select({
+      id: files.id,
+      activityId: files.activityId,
+      label: files.label,
+      filename: files.filename,
+    })
+    .from(files)
+    .where(and(isNull(files.deletedAt), isNull(files.applicationId)))
+    .all()
+    .filter((f) => f.activityId !== null);
+}
+
+export function setFileDeleted(ctx: HubContext, id: number, deleted: boolean) {
+  ctx.db
+    .update(files)
+    .set({ deletedAt: deleted ? nowIso() : null })
+    .where(eq(files.id, id))
+    .run();
 }
 
 /**
- * Resolve a relative file path inside `dataDir` while blocking directory traversal,
- * absolute paths, drive letters, backslashes, null bytes, and symlinks.
+ * Record the exact file that was sent, uploaded and confirmed by me.
+ * A `missing` placeholder is filled in place; a `reconstructed` file is kept
+ * next to the new original (both stay visible, clearly labelled).
  */
-export function resolveSafeDataPath(dataDir: string, relPath: string): string {
-  if (
-    !relPath ||
-    relPath.includes("\0") ||
-    relPath.includes("\\") ||
-    relPath.startsWith("/") ||
-    /^[A-Za-z]:/.test(relPath)
-  ) {
-    throw new Error(`Unsafe file path rejected: ${relPath}`);
+export function attachOriginal(
+  ctx: HubContext,
+  fileId: number,
+  upload: { filename: string; data: Buffer },
+  source: string,
+) {
+  const target = getFile(ctx, fileId);
+  if (target?.role !== "sent") throw new Error("Fichier envoyé introuvable.");
+  if (target.provenance === "original")
+    throw new Error("Ce fichier est déjà l'original.");
+  if (!source.trim())
+    throw new Error("Indiquez d'où vient le fichier (ex. e-mail envoyé).");
+  const { mime, filename } = checkUpload(upload.filename, upload.data.length);
+  if (target.provenance === "missing") {
+    ctx.db
+      .update(files)
+      .set({
+        data: upload.data,
+        sha256: sha256(upload.data),
+        size: upload.data.length,
+        filename,
+        mime,
+        provenance: "original",
+        provenanceNote: source.trim(),
+      })
+      .where(eq(files.id, fileId))
+      .run();
+    return { id: fileId };
   }
-  const parts = relPath.split("/");
-  if (parts.some((p) => p === ".." || p === ".")) {
-    throw new Error(`Path traversal rejected: ${relPath}`);
-  }
-
-  const root = path.resolve(dataDir);
-  const target = path.resolve(root, relPath);
-  const relative = path.relative(root, target);
-  if (relative.startsWith("..") || path.isAbsolute(relative)) {
-    throw new Error(`Unsafe file path outside HUB_DATA_DIR: ${relPath}`);
-  }
-
-  // Reject any existing symlink (including dangling symlinks) along the target path inside dataDir.
-  let current = root;
-  for (const part of parts) {
-    current = path.join(current, part);
-    let stat: ReturnType<typeof lstatSync> | null = null;
-    try {
-      stat = lstatSync(current);
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException)?.code !== "ENOENT") {
-        throw err;
-      }
-    }
-    if (stat?.isSymbolicLink()) {
-      throw new Error(`Symlink path rejected inside HUB_DATA_DIR: ${relPath}`);
-    }
-  }
-
-  return target;
-}
-
-/**
- * Write a binary buffer to `<dataDir>/files/<bucket>/<sha256><safeExt>`.
- * Uses strictly hash-generated filenames on disk so untrusted user filenames
- * never appear in filesystem paths; original names live only in SQLite metadata.
- */
-export function storeBinaryFile(
-  dataDir: string,
-  bucket: FileBucket,
-  originalFilename: string,
-  data: Buffer,
-  options?: { maxBytes?: number },
-): StoredFileMeta {
-  const maxBytes = options?.maxBytes ?? getMaxUploadBytes();
-  if (data.length > maxBytes) {
-    throw new UploadValidationError(
-      `File exceeds maximum size of ${(maxBytes / (1024 * 1024)).toFixed(1)} MB.`,
-      413,
-    );
-  }
-  const digest = sha256Buffer(data);
-  const ext = safeFileExtension(originalFilename);
-  const relPath = path.posix.join("files", bucket, `${digest}${ext}`);
-  const fullPath = resolveSafeDataPath(dataDir, relPath);
-  mkdirSync(path.dirname(fullPath), { recursive: true });
-  if (!existsSync(fullPath)) {
-    writeFileSync(fullPath, data);
-  }
-  return {
-    relPath,
-    sha256: digest,
-    sizeBytes: data.length,
-  };
-}
-
-export function readStoredBinaryFile(dataDir: string, relPath: string): Buffer {
-  const fullPath = resolveSafeDataPath(dataDir, relPath);
-  return readFileSync(fullPath);
-}
-
-export function verifyStoredFile(
-  dataDir: string,
-  relPath: string,
-  expectedSha256: string,
-): { ok: boolean; reason?: string } {
-  try {
-    const fullPath = resolveSafeDataPath(dataDir, relPath);
-    if (!existsSync(fullPath)) return { ok: false, reason: "file missing" };
-    const actual = sha256Buffer(readFileSync(fullPath));
-    if (actual !== expectedSha256) {
-      return { ok: false, reason: "sha256 mismatch" };
-    }
-    return { ok: true };
-  } catch (error) {
-    return {
-      ok: false,
-      reason: error instanceof Error ? error.message : String(error),
-    };
-  }
+  return addFile(ctx, {
+    applicationId: target.applicationId,
+    documentId: target.documentId,
+    role: "sent",
+    kind: target.kind,
+    label: target.label,
+    filename,
+    mime,
+    data: upload.data,
+    provenance: "original",
+    provenanceNote: source.trim(),
+    sentAt: target.sentAt,
+  });
 }

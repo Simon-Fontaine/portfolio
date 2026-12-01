@@ -24,12 +24,6 @@ export interface ForemActivityRow {
   outcome: string;
 }
 
-export interface ForemWeeklyRow {
-  week: string;
-  applications: number;
-  activities: number;
-}
-
 export interface ForemReportData {
   owner: {
     name: string;
@@ -38,10 +32,8 @@ export interface ForemReportData {
   periodText: string;
   generatedFormatted: string;
   summary: string[];
-  weekly?: ForemWeeklyRow[];
   applications: ForemApplicationRow[];
   activities: ForemActivityRow[];
-  uncertainNote?: string;
 }
 
 function escapeCssString(value: string) {
@@ -121,35 +113,6 @@ export function ForemReportTemplate({ report }: { report: ForemReportData }) {
           ))}
         </ul>
       </header>
-
-      {report.weekly && report.weekly.length > 0 && (
-        <section className="mt-[10pt]">
-          <h2 className="mt-0 mb-[4pt] break-after-avoid font-document text-[11pt] font-bold tracking-normal text-doc-ink">
-            Répartition par semaine
-          </h2>
-          <table className="w-full table-fixed border-collapse">
-            <thead className="table-header-group">
-              <tr className="border-b border-doc-ink text-left font-semibold">
-                <th className="w-[40%] pb-[2pt] pr-[5pt]">Semaine</th>
-                <th className="w-[30%] pb-[2pt] pr-[5pt]">Candidatures</th>
-                <th className="w-[30%] pb-[2pt] pr-[5pt]">Autres démarches</th>
-              </tr>
-            </thead>
-            <tbody>
-              {report.weekly.map((w) => (
-                <tr
-                  key={w.week}
-                  className="break-inside-avoid border-b-[0.5pt] border-doc-rule"
-                >
-                  <td className="py-[2.5pt] pr-[5pt]">{w.week}</td>
-                  <td className="py-[2.5pt] pr-[5pt]">{w.applications}</td>
-                  <td className="py-[2.5pt] pr-[5pt]">{w.activities}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
 
       <section className="mt-[12pt]">
         <h2 className="mt-0 mb-[4pt] break-after-avoid font-document text-[11pt] font-bold tracking-normal text-doc-ink">
@@ -269,10 +232,6 @@ export function ForemReportTemplate({ report }: { report: ForemReportData }) {
           </tbody>
         </table>
       </section>
-
-      {report.uncertainNote && (
-        <p className="mt-[8pt] mb-0 text-doc-muted">{report.uncertainNote}</p>
-      )}
     </div>
   );
 }

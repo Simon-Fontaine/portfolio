@@ -5,7 +5,6 @@ export {
   type ForemApplicationRow,
   type ForemReportData,
   ForemReportTemplate,
-  type ForemWeeklyRow,
   foremPageCss,
 } from "./forem-report-template";
 export { InlineMarkdown } from "./inline-markdown";

@@ -1,26 +1,11 @@
-import { ApplicationsTable } from "@/components/applications-table";
-import { getHub } from "@/lib/db";
+import type { Metadata } from "next";
+import { ApplicationsList } from "@/components/applications-list";
+import { getHub } from "@/lib/hub";
 import { listApplications } from "@/server";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Candidatures" };
 
 export default function ApplicationsPage() {
-  const apps = listApplications(getHub(), { includeArchived: true }).map(
-    (a) => ({
-      id: a.id,
-      companyName: a.companyName,
-      position: a.position,
-      date: a.date,
-      datePrecision: a.datePrecision,
-      dateUncertain: a.dateUncertain,
-      kind: a.kind,
-      status: a.status,
-      channel: a.channel,
-      location: a.location,
-      archivedAt: a.archivedAt,
-      eventsCount: a.events.length,
-    }),
-  );
-
-  return <ApplicationsTable initialApps={apps} />;
+  return <ApplicationsList apps={listApplications(getHub())} />;
 }

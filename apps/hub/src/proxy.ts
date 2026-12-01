@@ -3,8 +3,9 @@ import { type NextRequest, NextResponse } from "next/server";
 const ALLOWED_HOST = /^(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 /**
- * Local-only guard: refuses DNS rebinding (Host header) and cross-site
- * mutations (Origin and Sec-Fetch-Site headers).
+ * The hub listens on 127.0.0.1 only. This also stops other sites in the same
+ * browser from reaching it: DNS rebinding (wrong Host) and cross-site writes
+ * (Origin / Sec-Fetch-Site).
  */
 export function isLocalRequestAllowed(req: {
   method: string;
@@ -13,47 +14,36 @@ export function isLocalRequestAllowed(req: {
   secFetchSite: string | null;
 }): boolean {
   if (!req.host || !ALLOWED_HOST.test(req.host)) return false;
-  if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS")
-    return true;
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return true;
   if (req.origin) {
     try {
-      const originUrl = new URL(req.origin);
-      if (originUrl.protocol !== "http:" || !ALLOWED_HOST.test(originUrl.host))
+      const origin = new URL(req.origin);
+      if (origin.protocol !== "http:" || !ALLOWED_HOST.test(origin.host))
         return false;
     } catch {
       return false;
     }
   }
-  const site = req.secFetchSite;
-  return site === null || site === "same-origin" || site === "none";
+  return (
+    req.secFetchSite === null ||
+    req.secFetchSite === "same-origin" ||
+    req.secFetchSite === "none"
+  );
 }
 
 export function proxy(request: NextRequest) {
-  if (process.env.VERCEL || process.env.VERCEL_ENV) {
-    return new NextResponse("Forbidden", { status: 403 });
-  }
   const allowed = isLocalRequestAllowed({
     method: request.method,
     host: request.headers.get("host"),
     origin: request.headers.get("origin"),
     secFetchSite: request.headers.get("sec-fetch-site"),
   });
-  if (!allowed) {
-    return new NextResponse("Forbidden", { status: 403 });
-  }
+  if (!allowed) return new NextResponse("Forbidden", { status: 403 });
   const response = NextResponse.next();
-  const isSandboxedSnapshot = /^\/api\/applications\/\d+\/snapshot$/.test(
-    request.nextUrl.pathname,
-  );
   response.headers.set("X-Content-Type-Options", "nosniff");
-  response.headers.set(
-    "X-Frame-Options",
-    isSandboxedSnapshot ? "SAMEORIGIN" : "DENY",
-  );
+  response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("Referrer-Policy", "no-referrer");
   return response;
 }
 
-export const config = {
-  matcher: "/:path*",
-};
+export const config = { matcher: "/:path*" };

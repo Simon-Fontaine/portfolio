@@ -1,511 +1,247 @@
 "use client";
 
-import {
-  Badge,
-  Button,
-  Input,
-  Panel,
-  Select,
-  Table,
-  TableContainer,
-  Td,
-  Textarea,
-  Th,
-  useToast,
-} from "@portfolio/ui";
+import { Button, buttonVariants, useToast } from "@portfolio/ui";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
-  runDailyBackupAction,
-  runWeeklyBackupAction,
+  backupNowAction,
+  restoreBackupAction,
   updateSettingsAction,
-} from "@/actions/hub-actions";
-import type { BackupHealth, BackupImportPreview, HubLanguage } from "@/server";
-import { formatBytes } from "./badges";
-import { useHubUI } from "./hub-context";
+} from "@/actions/documents";
+import type { BackupInfo } from "@/server/backup";
+import { formatDate } from "@/server/dates";
+import type { SettingsRow } from "@/server/schema";
+import { control, Field, PageHeader, Section } from "./ui";
 
-export interface HubSettingsData {
-  ownerName: string;
-  ownerIntro: string;
-  ownerSince: string | null;
-  staleAfterDays: number;
-  defaultLanguage: HubLanguage;
-  backupMirrorDir: string | null;
-}
-
-export interface SnapshotItem {
-  name: string;
-  sizeBytes: number;
-  modifiedAt: string;
-}
+const size = (bytes: number) =>
+  bytes > 1024 * 1024
+    ? `${(bytes / 1024 / 1024).toFixed(1)} Mo`
+    : `${Math.round(bytes / 1024)} Ko`;
+const when = (iso: string | null) =>
+  iso
+    ? new Intl.DateTimeFormat("fr-BE", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(new Date(iso))
+    : "jamais";
 
 export function SettingsView({
   settings,
-  backupHealth,
-  snapshots,
+  backups,
+  dataDir,
 }: {
-  settings: HubSettingsData;
-  backupHealth: BackupHealth;
-  snapshots: SnapshotItem[];
+  settings: SettingsRow;
+  backups: BackupInfo[];
+  dataDir: string;
 }) {
   const router = useRouter();
   const toast = useToast();
-  const { dict } = useHubUI();
-  const [isPending, startTransition] = useTransition();
-
-  const [ownerName, setOwnerName] = useState(settings.ownerName);
-  const [ownerIntro, setOwnerIntro] = useState(settings.ownerIntro);
-  const [ownerSince, setOwnerSince] = useState(settings.ownerSince ?? "");
-  const [staleAfterDays, setStaleAfterDays] = useState(
-    String(settings.staleAfterDays),
-  );
-  const [defaultLanguage, setDefaultLanguage] = useState<HubLanguage>(
-    settings.defaultLanguage,
-  );
-  const [backupMirrorDir, setBackupMirrorDir] = useState(
-    settings.backupMirrorDir ?? "",
-  );
-
-  // Import state
-  const [importFile, setImportFile] = useState<File | null>(null);
-  const [importPreview, setImportPreview] =
-    useState<BackupImportPreview | null>(null);
-  const [importing, setImporting] = useState(false);
-
-  function handleSaveSettings(e: React.FormEvent) {
-    e.preventDefault();
-    startTransition(async () => {
-      const days = Number.parseInt(staleAfterDays, 10);
-      const res = await updateSettingsAction({
-        ownerName: ownerName.trim(),
-        ownerIntro: ownerIntro.trim(),
-        ownerSince: ownerSince.trim() || null,
-        staleAfterDays: Number.isFinite(days) ? days : 21,
-        defaultLanguage,
-        backupMirrorDir: backupMirrorDir.trim() || null,
-      });
-      if (!res.ok) {
-        toast.push({
-          message: `${dict.common.errorPrefix} ${res.error}`,
-          tone: "danger",
-        });
-        return;
-      }
-      toast.push({ message: dict.common.saved, tone: "success" });
-      router.refresh();
-    });
-  }
-
-  function handleDailyBackup() {
-    startTransition(async () => {
-      const res = await runDailyBackupAction();
-      if (!res.ok) {
-        toast.push({
-          message: `${dict.common.errorPrefix} ${res.error}`,
-          tone: "danger",
-        });
-        return;
-      }
-      if (res.data.mirrorError) {
-        toast.push({
-          message: `${dict.common.saved} (mirror: ${res.data.mirrorError})`,
-          tone: "warning",
-        });
-      } else {
-        toast.push({ message: dict.common.saved, tone: "success" });
-      }
-      router.refresh();
-    });
-  }
-
-  function handleWeeklyBackup() {
-    startTransition(async () => {
-      const res = await runWeeklyBackupAction();
-      if (!res.ok) {
-        toast.push({
-          message: `${dict.common.errorPrefix} ${res.error}`,
-          tone: "danger",
-        });
-        return;
-      }
-      toast.push({ message: dict.common.saved, tone: "success" });
-      router.refresh();
-    });
-  }
-
-  async function handlePreviewImport() {
-    if (!importFile) return;
-    setImporting(true);
-    try {
-      const form = new FormData();
-      form.append("file", importFile);
-      const res = await fetch("/api/backup/preview", {
-        method: "POST",
-        body: form,
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        toast.push({
-          message: `${dict.common.errorPrefix} ${json.error || res.statusText}`,
-          tone: "danger",
-        });
-        return;
-      }
-      setImportPreview(json.preview as BackupImportPreview);
-    } finally {
-      setImporting(false);
-    }
-  }
-
-  async function handleConfirmImport() {
-    if (!importFile) return;
-    setImporting(true);
-    try {
-      const form = new FormData();
-      form.append("file", importFile);
-      const res = await fetch("/api/backup/import", {
-        method: "POST",
-        body: form,
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        toast.push({
-          message: `${dict.common.errorPrefix} ${json.error || res.statusText}`,
-          tone: "danger",
-        });
-        return;
-      }
-      setImportPreview(null);
-      setImportFile(null);
-      toast.push({ message: dict.settings.importDone, tone: "success" });
-      router.refresh();
-    } finally {
-      setImporting(false);
-    }
-  }
+  const [pending, start] = useTransition();
+  const [confirmRestore, setConfirmRestore] = useState(false);
+  const stale =
+    !settings.lastBackupAt ||
+    Date.now() - Date.parse(settings.lastBackupAt) > 7 * 86_400_000;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-extrabold tracking-tight">
-          {dict.settings.title}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {dict.settings.subtitle}
-        </p>
-      </div>
-
-      {/* Backup Health Banner */}
-      <Panel className="space-y-4 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <h2 className="font-display text-lg font-bold">
-              {dict.settings.backupHealthTitle}
-            </h2>
-            <Badge tone={backupHealth.isStale ? "warning" : "success"}>
-              {backupHealth.isStale
-                ? dict.settings.backupStaleWarning
-                : dict.settings.backupHealthy}
-            </Badge>
-          </div>
-        </div>
-
-        <div className="grid gap-3 text-xs sm:grid-cols-2">
-          <div className="rounded-tile border border-border bg-surface/50 p-3">
-            <div className="font-semi text-muted-foreground">
-              {dict.settings.lastBackup}
-            </div>
-            <div className="mt-0.5 font-mono text-sm">
-              {backupHealth.lastBackupAt ?? dict.settings.backupNever}
-            </div>
-          </div>
-          <div className="rounded-tile border border-border bg-surface/50 p-3">
-            <div className="font-semi text-muted-foreground">
-              {dict.settings.lastMirrorBackup}
-            </div>
-            <div className="mt-0.5 font-mono text-sm">
-              {backupHealth.lastMirrorBackupAt ?? dict.settings.backupNever}
-            </div>
-            {backupHealth.mirrorDir && (
-              <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
-                {backupHealth.mirrorDir}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            size="sm"
-            disabled={isPending}
-            onClick={handleDailyBackup}
+    <div className="mx-auto max-w-3xl">
+      <PageHeader title="Paramètres et sauvegardes" />
+      <div className="flex flex-col gap-5">
+        <Section title="Relevé Forem">
+          <form
+            action={(form) =>
+              start(async () => {
+                const res = await updateSettingsAction(
+                  Object.fromEntries(form),
+                );
+                toast.push(
+                  res.ok
+                    ? { message: "Enregistré", tone: "success" }
+                    : { message: res.error, tone: "danger" },
+                );
+                router.refresh();
+              })
+            }
+            className="grid gap-3 sm:grid-cols-2"
           >
-            {dict.settings.runDailyBackup}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            disabled={isPending}
-            onClick={handleWeeklyBackup}
-          >
-            {dict.settings.runWeeklyBackup}
-          </Button>
-          <a href="/api/backup/json">
-            <Button type="button" size="sm" variant="secondary">
-              {dict.settings.downloadJson}
-            </Button>
-          </a>
-          <a href="/api/backup/zip">
-            <Button type="button" size="sm" variant="secondary">
-              {dict.settings.downloadZip}
-            </Button>
-          </a>
-        </div>
-      </Panel>
-
-      {/* Profile & Preferences Form */}
-      <Panel className="p-5">
-        <h2 className="mb-4 font-display text-lg font-bold">
-          {dict.settings.profileSection}
-        </h2>
-        <form onSubmit={handleSaveSettings} className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="set-owner"
-                className="mb-1 block text-xs font-semi text-muted-foreground"
-              >
-                {dict.settings.ownerName}
-              </label>
-              <Input
-                id="set-owner"
-                required
-                value={ownerName}
-                onChange={(e) => setOwnerName(e.target.value)}
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="set-since"
-                className="mb-1 block text-xs font-semi text-muted-foreground"
-              >
-                {dict.settings.ownerSince}
-              </label>
-              <Input
-                id="set-since"
-                value={ownerSince}
-                onChange={(e) => setOwnerSince(e.target.value)}
-                placeholder="YYYY-MM-DD"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="set-intro"
-              className="mb-1 block text-xs font-semi text-muted-foreground"
+            <Field label="Nom">
+              {(id) => (
+                <input
+                  id={id}
+                  name="ownerName"
+                  defaultValue={settings.ownerName}
+                  required
+                  className={control}
+                />
+              )}
+            </Field>
+            <Field
+              label="Inscrit au Forem le"
+              hint="Début par défaut de la période du relevé."
             >
-              {dict.settings.ownerIntro}
-            </label>
-            <Textarea
-              id="set-intro"
-              value={ownerIntro}
-              onChange={(e) => setOwnerIntro(e.target.value)}
-              className="min-h-16"
-            />
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="set-stale"
-                className="mb-1 block text-xs font-semi text-muted-foreground"
+              {(id) => (
+                <input
+                  id={id}
+                  name="foremRegisteredOn"
+                  defaultValue={formatDate(settings.foremRegisteredOn)}
+                  placeholder="JJ/MM/AAAA"
+                  className={control}
+                />
+              )}
+            </Field>
+            <Field
+              label="Présentation (en tête du relevé)"
+              hint="Une ligne : diplôme et situation."
+              className="sm:col-span-2"
+            >
+              {(id) => (
+                <input
+                  id={id}
+                  name="ownerIntro"
+                  defaultValue={settings.ownerIntro}
+                  className={control}
+                />
+              )}
+            </Field>
+            <Field label="« Sans nouvelles » après (jours)">
+              {(id) => (
+                <input
+                  id={id}
+                  name="staleAfterDays"
+                  type="number"
+                  min={3}
+                  max={120}
+                  defaultValue={settings.staleAfterDays}
+                  className={control}
+                />
+              )}
+            </Field>
+            <Field
+              label="Copier les sauvegardes dans"
+              hint="Un dossier synchronisé (OneDrive…) ou une clé USB. Facultatif."
+            >
+              {(id) => (
+                <input
+                  id={id}
+                  name="backupDir"
+                  defaultValue={settings.backupDir ?? ""}
+                  placeholder="C:\Users\…\OneDrive\Sauvegardes hub"
+                  className={control}
+                />
+              )}
+            </Field>
+            <div className="flex justify-end sm:col-span-2">
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                disabled={pending}
               >
-                {dict.settings.staleAfterDays}
-              </label>
-              <Input
-                id="set-stale"
-                type="number"
-                min={1}
-                max={365}
-                value={staleAfterDays}
-                onChange={(e) => setStaleAfterDays(e.target.value)}
-              />
+                Enregistrer
+              </Button>
             </div>
-            <div>
-              <label
-                htmlFor="set-lang"
-                className="mb-1 block text-xs font-semi text-muted-foreground"
-              >
-                {dict.settings.defaultLanguage}
-              </label>
-              <Select
-                id="set-lang"
-                value={defaultLanguage}
-                onChange={(e) =>
-                  setDefaultLanguage(e.target.value as HubLanguage)
+          </form>
+        </Section>
+
+        <Section
+          title="Sauvegardes"
+          hint={`Une sauvegarde est un seul fichier .sqlite : toutes les données, fichiers compris. Une copie est faite chaque jour dans ${dataDir}\backups (30 jours gardés).`}
+        >
+          <p
+            className={`mb-3 text-sm ${stale ? "text-danger" : "text-muted-foreground"}`}
+          >
+            Dernière sauvegarde : {when(settings.lastBackupAt)}
+            {stale && " — plus d'une semaine."}
+          </p>
+          <div className="mb-4 flex flex-wrap gap-2">
+            <a
+              href="/api/backup"
+              className={buttonVariants({ size: "sm", variant: "primary" })}
+            >
+              Télécharger une sauvegarde
+            </a>
+            {settings.backupDir && (
+              <Button
+                size="sm"
+                disabled={pending}
+                onClick={() =>
+                  start(async () => {
+                    const res = await backupNowAction();
+                    toast.push(
+                      res.ok
+                        ? {
+                            message:
+                              "Copie faite dans le dossier de sauvegarde",
+                            tone: "success",
+                          }
+                        : { message: res.error, tone: "danger" },
+                    );
+                    router.refresh();
+                  })
                 }
               >
-                <option value="fr">Français (FR)</option>
-                <option value="en">English (EN)</option>
-              </Select>
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="set-mirror"
-              className="mb-1 block text-xs font-semi text-muted-foreground"
-            >
-              {dict.settings.backupMirrorDir}
-            </label>
-            <Input
-              id="set-mirror"
-              value={backupMirrorDir}
-              onChange={(e) => setBackupMirrorDir(e.target.value)}
-              placeholder="C:\Users\...\OneDrive\Backups\JobHub"
-            />
-            <p className="mt-1 text-xs text-muted-foreground">
-              {dict.settings.backupMirrorHint}
-            </p>
-          </div>
-
-          <div className="flex justify-end">
-            <Button type="submit" size="sm" disabled={isPending}>
-              {dict.common.save}
-            </Button>
-          </div>
-        </form>
-      </Panel>
-
-      {/* Validated Import with Diff Preview */}
-      <Panel className="space-y-4 p-5">
-        <div>
-          <h2 className="font-display text-lg font-bold">
-            {dict.settings.importTitle}
-          </h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {dict.settings.importDesc}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <input
-            type="file"
-            accept=".json,.zip,application/json,application/zip"
-            onChange={(e) => {
-              setImportFile(e.target.files?.[0] ?? null);
-              setImportPreview(null);
-            }}
-            className="text-sm"
-          />
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            disabled={!importFile || importing}
-            onClick={handlePreviewImport}
-          >
-            {dict.settings.importPreviewBtn}
-          </Button>
-        </div>
-
-        {importPreview && (
-          <div className="space-y-3 rounded-tile border border-border bg-surface/40 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-semi">
-                Export: {importPreview.exportedAt}
-              </span>
-              <Badge tone="neutral">
-                Files: {importPreview.binaryFilesIncoming} ( +
-                {importPreview.binaryFilesNew} new)
-              </Badge>
-            </div>
-
-            <TableContainer>
-              <Table>
-                <thead>
-                  <tr>
-                    <Th>Table</Th>
-                    <Th>Before</Th>
-                    <Th>Incoming</Th>
-                    <Th>+Added</Th>
-                    <Th>~Updated</Th>
-                    <Th>-Removed</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {Object.entries(importPreview.tables).map(([table, diff]) => (
-                    <tr key={table} className="group/row">
-                      <Td className="font-mono text-xs">{table}</Td>
-                      <Td>{diff.before}</Td>
-                      <Td>{diff.incoming}</Td>
-                      <Td className="text-success font-semi">+{diff.added}</Td>
-                      <Td className="font-semi">~{diff.updated}</Td>
-                      <Td className="text-danger font-semi">-{diff.removed}</Td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
-            </TableContainer>
-
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => setImportPreview(null)}
-              >
-                {dict.common.cancel}
+                Copier maintenant dans le dossier
               </Button>
+            )}
+          </div>
+          {backups.length > 0 && (
+            <ul className="mb-4 divide-y divide-border rounded-lg border border-border text-sm">
+              {backups.map((b) => (
+                <li key={b.name} className="flex justify-between px-3 py-1.5">
+                  <span className="font-mono text-xs">{b.name}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {size(b.size)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <form
+            action={(form) =>
+              start(async () => {
+                const res = await restoreBackupAction(form);
+                if (!res.ok)
+                  return toast.push({ message: res.error, tone: "danger" });
+                toast.push({
+                  message: `Restauré : ${res.data.summary.applications} candidatures, ${res.data.summary.activities} démarches. L'ancienne base est gardée dans backups.`,
+                  tone: "success",
+                });
+                setConfirmRestore(false);
+                router.refresh();
+              })
+            }
+            className="grid gap-2 rounded-lg bg-surface p-3"
+          >
+            <span className="text-sm font-semi">Restaurer une sauvegarde</span>
+            <input
+              type="file"
+              name="file"
+              accept=".sqlite"
+              required
+              aria-label="Fichier de sauvegarde"
+              className="text-sm"
+            />
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={confirmRestore}
+                onChange={(e) => setConfirmRestore(e.target.checked)}
+              />
+              Remplacer toutes les données actuelles (une copie de sécurité est
+              faite avant).
+            </label>
+            <div>
               <Button
-                type="button"
+                type="submit"
                 size="sm"
                 variant="danger"
-                disabled={importing}
-                onClick={handleConfirmImport}
+                disabled={!confirmRestore || pending}
               >
-                {dict.settings.importConfirmBtn}
+                Restaurer
               </Button>
             </div>
-          </div>
-        )}
-      </Panel>
-
-      {/* Snapshots History */}
-      {snapshots.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="font-display text-lg font-bold">
-            {dict.settings.snapshotsTitle} ({snapshots.length})
-          </h2>
-          <TableContainer>
-            <Table>
-              <thead>
-                <tr>
-                  <Th>Snapshot</Th>
-                  <Th>Size</Th>
-                  <Th>Modified</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {snapshots.map((snap) => (
-                  <tr key={snap.name} className="group/row">
-                    <Td className="font-mono text-xs">{snap.name}</Td>
-                    <Td className="font-mono text-xs">
-                      {formatBytes(snap.sizeBytes)}
-                    </Td>
-                    <Td className="font-mono text-xs text-muted-foreground">
-                      {snap.modifiedAt}
-                    </Td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          </TableContainer>
-        </section>
-      )}
+          </form>
+        </Section>
+      </div>
     </div>
   );
 }

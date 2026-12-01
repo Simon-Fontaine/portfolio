@@ -1,403 +1,176 @@
+/** Input validation for every mutation (forms and server actions). */
+import { cvSpecSchema } from "@portfolio/content";
 import { z } from "zod";
-import { parseFuzzyDateInput } from "./dates";
+import { parseDateInput } from "./dates";
 import {
   ACTIVITY_KINDS,
   APPLICATION_KINDS,
   APPLICATION_STATUSES,
-  ATTACHMENT_KINDS,
-  DATE_PRECISIONS,
-  DOCUMENT_KINDS,
+  CHANNELS,
   EVENT_KINDS,
   LANGUAGES,
-  PROVENANCE_VALUES,
-} from "./db/schema";
+} from "./schema";
 
-const optionalTrimmed = z
-  .string()
-  .transform((v) => v.trim())
-  .transform((v) => (v.length === 0 ? null : v))
-  .nullable()
-  .optional();
-
-const optionalUrl = z
-  .string()
-  .transform((v) => v.trim())
-  .refine(
-    (v) => v.length === 0 || /^https?:\/\/.+/i.test(v),
-    "URL must start with http:// or https://",
-  )
-  .transform((v) => (v.length === 0 ? null : v))
-  .nullable()
-  .optional();
-
-const optionalTime = z
-  .string()
-  .transform((v) => v.trim())
-  .refine(
-    (v) => v.length === 0 || /^\d{1,2}:\d{2}$/.test(v),
-    "Time must use HH:MM format",
-  )
-  .transform((v) => (v.length === 0 ? null : v))
-  .nullable()
-  .optional();
-
-export const fuzzyDateInputSchema = z
-  .string()
-  .trim()
-  .min(4, "Date is required")
-  .transform((raw, ctx) => {
-    const parsed = parseFuzzyDateInput(raw);
-    if (!parsed) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: `Invalid date "${raw}" (use DD/MM/YYYY, MM/YYYY, YYYY, or ISO)`,
-      });
-      return z.NEVER;
-    }
-    return parsed;
-  });
-
-export const optionalFuzzyDateInputSchema = z
-  .string()
-  .nullable()
-  .optional()
-  .transform((raw, ctx) => {
-    if (!raw?.trim()) return null;
-    const parsed = parseFuzzyDateInput(raw);
-    if (!parsed) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: `Invalid date "${raw}"`,
-      });
-      return z.NEVER;
-    }
-    return parsed;
-  });
-
-export const updateSettingsSchema = z.object({
-  ownerName: z.string().trim().min(1).max(160).optional(),
-  ownerIntro: z.string().trim().max(500).optional(),
-  ownerSince: optionalFuzzyDateInputSchema,
-  staleAfterDays: z.number().int().min(1).max(365).optional(),
-  defaultLanguage: z.enum(LANGUAGES).optional(),
-  backupMirrorDir: optionalTrimmed,
-});
-
-export const createCompanySchema = z.object({
-  name: z.string().trim().min(1, "Company name is required").max(200),
-  aliases: z.array(z.string().trim().min(1).max(200)).default([]),
-  website: optionalUrl,
-  notes: optionalTrimmed,
-});
-
-export const updateCompanySchema = createCompanySchema.partial();
-
-export const createContactSchema = z.object({
-  companyId: z.number().int().positive().nullable().optional(),
-  name: z.string().trim().min(1, "Contact name is required").max(160),
-  role: optionalTrimmed,
-  email: z
+/** Empty strings become null; text is trimmed. */
+const optionalText = (max = 2000) =>
+  z
     .string()
-    .transform((v) => v.trim())
-    .refine(
-      (v) => v.length === 0 || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v),
-      "Invalid email address",
-    )
-    .transform((v) => (v.length === 0 ? null : v))
-    .nullable()
-    .optional(),
-  phone: optionalTrimmed,
-  notes: optionalTrimmed,
+    .max(max)
+    .nullish()
+    .transform((v) => (v?.trim() ? v.trim() : null));
+
+const requiredText = (max = 300) => z.string().trim().min(1).max(max);
+
+const date = z.string().transform((v, ctx) => {
+  const parsed = parseDateInput(v);
+  if (!parsed) {
+    ctx.addIssue({
+      code: "custom",
+      message: "date invalide (ex. 19/11/2026, 11/2026 ou 2026)",
+    });
+    return z.NEVER;
+  }
+  return parsed;
 });
 
-export const updateContactSchema = createContactSchema.partial();
+const optionalDate = z
+  .string()
+  .nullish()
+  .transform((v, ctx) => {
+    if (!v?.trim()) return null;
+    const parsed = parseDateInput(v);
+    if (!parsed) {
+      ctx.addIssue({ code: "custom", message: "date invalide" });
+      return z.NEVER;
+    }
+    return parsed;
+  });
 
-export const createApplicationSchema = z.object({
-  companyId: z.number().int().positive().optional(),
-  companyName: z.string().trim().min(1).max(200).optional(),
-  contactId: z.number().int().positive().nullable().optional(),
-  contactName: optionalTrimmed,
-  date: fuzzyDateInputSchema,
-  position: z.string().trim().max(240).default(""),
-  location: optionalTrimmed,
+const time = z
+  .string()
+  .nullish()
+  .transform((v, ctx) => {
+    if (!v?.trim()) return null;
+    const m = v.trim().match(/^(\d{1,2})[:h](\d{2})?$/);
+    if (!m || Number(m[1]) > 23 || Number(m[2] ?? 0) > 59) {
+      ctx.addIssue({ code: "custom", message: "heure invalide (ex. 14:30)" });
+      return z.NEVER;
+    }
+    return `${m[1].padStart(2, "0")}:${m[2] ?? "00"}`;
+  });
+
+const url = z
+  .string()
+  .nullish()
+  .transform((v, ctx) => {
+    if (!v?.trim()) return null;
+    try {
+      const parsed = new URL(v.trim());
+      if (!/^https?:$/.test(parsed.protocol)) throw new Error();
+      return parsed.toString();
+    } catch {
+      ctx.addIssue({ code: "custom", message: "adresse web invalide" });
+      return z.NEVER;
+    }
+  });
+
+export const applicationInput = z.object({
+  company: requiredText(200),
+  position: z.string().trim().max(300).default(""),
+  location: optionalText(200),
+  contact: optionalText(300),
   kind: z.enum(APPLICATION_KINDS).default("offer"),
+  channel: z.enum(CHANNELS).nullish().default(null),
   language: z.enum(LANGUAGES).default("fr"),
-  channel: optionalTrimmed,
-  offerUrl: optionalUrl,
-  reference: optionalTrimmed,
-  offerText: optionalTrimmed,
+  offerUrl: url,
+  reference: optionalText(200),
+  offerText: optionalText(50_000),
+  date,
   status: z.enum(APPLICATION_STATUSES).default("draft"),
-  statusManualOverride: z.boolean().default(false),
-  nextActionAt: optionalFuzzyDateInputSchema,
-  nextActionNote: optionalTrimmed,
-  notes: optionalTrimmed,
-  verify: optionalTrimmed,
+  nextActionAt: optionalDate,
+  nextActionNote: optionalText(300),
+  notes: optionalText(5000),
 });
+export type ApplicationInput = z.input<typeof applicationInput>;
+export const applicationPatch = applicationInput.partial();
 
-export const updateApplicationSchema = z.object({
-  companyId: z.number().int().positive().optional(),
-  companyName: z.string().trim().min(1).max(200).optional(),
-  contactId: z.number().int().positive().nullable().optional(),
-  date: fuzzyDateInputSchema.optional(),
-  position: z.string().trim().max(240).optional(),
-  location: optionalTrimmed,
-  kind: z.enum(APPLICATION_KINDS).optional(),
-  language: z.enum(LANGUAGES).optional(),
-  channel: optionalTrimmed,
-  offerUrl: optionalUrl,
-  reference: optionalTrimmed,
-  offerText: optionalTrimmed,
-  status: z.enum(APPLICATION_STATUSES).optional(),
-  statusManualOverride: z.boolean().optional(),
-  nextActionAt: optionalFuzzyDateInputSchema,
-  nextActionNote: optionalTrimmed,
-  notes: optionalTrimmed,
-  verify: optionalTrimmed,
-});
-
-export const createEventSchema = z.object({
+export const eventInput = z.object({
   applicationId: z.number().int().positive(),
-  contactId: z.number().int().positive().nullable().optional(),
-  date: fuzzyDateInputSchema,
-  time: optionalTime,
-  location: optionalTrimmed,
+  date,
+  time,
+  location: optionalText(200),
   kind: z.enum(EVENT_KINDS),
-  note: optionalTrimmed,
+  note: optionalText(1000),
 });
+export const eventPatch = eventInput.omit({ applicationId: true }).partial();
 
-export const updateEventSchema = createEventSchema
-  .omit({ applicationId: true })
-  .partial();
-
-export const createDocumentSchema = z.object({
-  applicationId: z.number().int().positive().nullable().optional(),
-  kind: z.enum(DOCUMENT_KINDS),
-  lang: z.enum(LANGUAGES).default("fr"),
-  title: z.string().trim().min(1).max(200),
-  slug: optionalTrimmed,
-  contentJson: z.string().min(2),
-  provenance: z.enum(PROVENANCE_VALUES).default("reconstructed"),
-  provenanceSource: optionalTrimmed,
-  provenanceNote: optionalTrimmed,
-});
-
-export const updateDocumentSchema = z.object({
-  title: z.string().trim().min(1).max(200).optional(),
-  lang: z.enum(LANGUAGES).optional(),
-  contentJson: z.string().min(2).optional(),
-  provenance: z.enum(PROVENANCE_VALUES).optional(),
-  provenanceSource: optionalTrimmed,
-  provenanceNote: optionalTrimmed,
-});
-
-export const markAsAppliedSchema = z.object({
-  applicationId: z.number().int().positive(),
-  sentDate: fuzzyDateInputSchema.optional(),
-  channel: optionalTrimmed,
-  documentIds: z.array(z.number().int().positive()).default([]),
-  note: optionalTrimmed,
-});
-
-export const createActivitySchema = z.object({
-  contactId: z.number().int().positive().nullable().optional(),
-  date: fuzzyDateInputSchema,
+export const activityInput = z.object({
+  date,
   kind: z.enum(ACTIVITY_KINDS).default("other"),
-  organisation: z.string().trim().min(1, "Organisation is required").max(200),
-  title: z.string().trim().min(1, "Title is required").max(240),
-  detail: optionalTrimmed,
-  outcome: optionalTrimmed,
-  verify: optionalTrimmed,
+  organisation: requiredText(200),
+  title: requiredText(300),
+  detail: optionalText(1000),
+  outcome: optionalText(1000),
+  notes: optionalText(5000),
+});
+export const activityPatch = activityInput.partial();
+
+export const settingsInput = z.object({
+  ownerName: requiredText(200),
+  ownerIntro: z.string().trim().max(500).default(""),
+  foremRegisteredOn: optionalDate,
+  staleAfterDays: z.coerce.number().int().min(3).max(120),
+  backupDir: optionalText(500),
 });
 
-export const updateActivitySchema = createActivitySchema.partial();
+const letterContent = z.object({
+  cv: z.string().nullish(),
+  contact: z.string().nullish(),
+  company: z.string().nullish(),
+  address: z.array(z.string()).default([]),
+  place: z.string().nullish(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  role: z.string().nullish(),
+  subject: z.string().nullish(),
+  greeting: z.string().nullish(),
+  paragraphs: z.array(z.string()).default([]),
+  closing: z.string().nullish(),
+});
+const cvContent = z.object({ baseVariant: z.string(), spec: cvSpecSchema });
 
-export const createEvidenceSchema = z
-  .object({
-    applicationId: z.number().int().positive().nullable().optional(),
-    activityId: z.number().int().positive().nullable().optional(),
-    label: z.string().trim().min(1).max(200),
-    originalFilename: z.string().trim().min(1).max(240),
-    mimeType: z.string().trim().min(1).max(120),
-  })
-  .refine(
-    (v) => Boolean(v.applicationId || v.activityId),
-    "Evidence must belong to an application or an activity",
-  );
-
-/** Full JSON backup payload validation schema. */
-export const hubBackupPayloadSchema = z.object({
-  schemaVersion: z.literal(2),
-  exportedAt: z.string().min(1),
-  settings: z.object({
-    ownerName: z.string(),
-    ownerIntro: z.string(),
-    ownerSince: z.string().nullable(),
-    staleAfterDays: z.number().int().min(1).max(365),
-    defaultLanguage: z.enum(LANGUAGES),
-    backupMirrorDir: z.string().nullable().optional(),
-    lastBackupAt: z.string().nullable().optional(),
-    lastMirrorBackupAt: z.string().nullable().optional(),
-    updatedAt: z.string(),
-  }),
-  companies: z.array(
-    z.object({
-      id: z.number().int().positive(),
-      name: z.string(),
-      normalizedName: z.string(),
-      aliasesJson: z.string(),
-      website: z.string().nullable(),
-      notes: z.string().nullable(),
-      createdAt: z.string(),
-      updatedAt: z.string(),
-      archivedAt: z.string().nullable(),
-      deletedAt: z.string().nullable(),
-    }),
-  ),
-  contacts: z.array(
-    z.object({
-      id: z.number().int().positive(),
-      companyId: z.number().int().positive().nullable(),
-      name: z.string(),
-      role: z.string().nullable(),
-      email: z.string().nullable(),
-      phone: z.string().nullable(),
-      notes: z.string().nullable(),
-      createdAt: z.string(),
-      updatedAt: z.string(),
-      deletedAt: z.string().nullable(),
-    }),
-  ),
-  applications: z.array(
-    z.object({
-      id: z.number().int().positive(),
-      legacyId: z.number().int().nullable(),
-      companyId: z.number().int().positive(),
-      contactId: z.number().int().positive().nullable(),
-      date: z.string(),
-      datePrecision: z.enum(DATE_PRECISIONS),
-      dateUncertain: z.boolean(),
-      position: z.string(),
-      location: z.string().nullable(),
-      kind: z.enum(APPLICATION_KINDS),
-      language: z.enum(LANGUAGES),
-      channel: z.string().nullable(),
-      offerUrl: z.string().nullable(),
-      reference: z.string().nullable(),
-      offerText: z.string().nullable(),
-      offerSnapshotHtmlPath: z.string().nullable(),
-      offerSnapshotHtmlSha256: z.string().nullable(),
-      offerSnapshotPdfPath: z.string().nullable(),
-      offerSnapshotPdfSha256: z.string().nullable(),
-      status: z.enum(APPLICATION_STATUSES),
-      statusManualOverride: z.boolean(),
-      nextActionAt: z.string().nullable(),
-      nextActionPrecision: z.enum(DATE_PRECISIONS).nullable(),
-      nextActionUncertain: z.boolean(),
-      nextActionNote: z.string().nullable(),
-      notes: z.string().nullable(),
-      verify: z.string().nullable(),
-      createdAt: z.string(),
-      updatedAt: z.string(),
-      archivedAt: z.string().nullable(),
-      deletedAt: z.string().nullable(),
-    }),
-  ),
-  events: z.array(
-    z.object({
-      id: z.number().int().positive(),
-      applicationId: z.number().int().positive(),
-      contactId: z.number().int().positive().nullable(),
-      date: z.string(),
-      datePrecision: z.enum(DATE_PRECISIONS),
-      dateUncertain: z.boolean(),
-      time: z.string().nullable(),
-      location: z.string().nullable(),
-      kind: z.enum(EVENT_KINDS),
-      note: z.string().nullable(),
-      createdAt: z.string(),
-      updatedAt: z.string(),
-      deletedAt: z.string().nullable(),
-    }),
-  ),
-  documents: z.array(
-    z.object({
-      id: z.number().int().positive(),
-      applicationId: z.number().int().positive().nullable(),
-      kind: z.enum(DOCUMENT_KINDS),
-      version: z.number().int().positive(),
-      lang: z.enum(LANGUAGES),
-      title: z.string(),
-      slug: z.string().nullable(),
-      contentJson: z.string(),
-      frozenProfileJson: z.string().nullable(),
-      locked: z.boolean(),
-      provenance: z.enum(PROVENANCE_VALUES),
-      provenanceSource: z.string().nullable(),
-      provenanceNote: z.string().nullable(),
-      sentAt: z.string().nullable(),
-      pdfRelPath: z.string().nullable(),
-      pdfSha256: z.string().nullable(),
-      pdfSizeBytes: z.number().int().nullable(),
-      originalFileMtime: z.string().nullable(),
-      createdAt: z.string(),
-      updatedAt: z.string(),
-      deletedAt: z.string().nullable(),
-    }),
-  ),
-  sentAttachments: z.array(
-    z.object({
-      id: z.number().int().positive(),
-      applicationId: z.number().int().positive(),
-      documentId: z.number().int().positive().nullable(),
-      label: z.string(),
-      kind: z.enum(ATTACHMENT_KINDS),
-      fileRelPath: z.string().nullable(),
-      fileSha256: z.string().nullable(),
-      sizeBytes: z.number().int().nullable(),
-      originalFileMtime: z.string().nullable(),
-      provenance: z.enum(PROVENANCE_VALUES),
-      provenanceSource: z.string().nullable(),
-      provenanceNote: z.string().nullable(),
-      sentAt: z.string(),
-      createdAt: z.string(),
-    }),
-  ),
-  activities: z.array(
-    z.object({
-      id: z.number().int().positive(),
-      legacyId: z.number().int().nullable(),
-      contactId: z.number().int().positive().nullable(),
-      date: z.string(),
-      datePrecision: z.enum(DATE_PRECISIONS),
-      dateUncertain: z.boolean(),
-      kind: z.enum(ACTIVITY_KINDS),
-      organisation: z.string(),
-      title: z.string(),
-      detail: z.string().nullable(),
-      outcome: z.string().nullable(),
-      verify: z.string().nullable(),
-      convertedApplicationId: z.number().int().positive().nullable(),
-      createdAt: z.string(),
-      updatedAt: z.string(),
-      archivedAt: z.string().nullable(),
-      deletedAt: z.string().nullable(),
-    }),
-  ),
-  evidence: z.array(
-    z.object({
-      id: z.number().int().positive(),
-      applicationId: z.number().int().positive().nullable(),
-      activityId: z.number().int().positive().nullable(),
-      label: z.string(),
-      originalFilename: z.string(),
-      mimeType: z.string(),
-      fileRelPath: z.string(),
-      fileSha256: z.string(),
-      sizeBytes: z.number().int(),
-      createdAt: z.string(),
-      deletedAt: z.string().nullable(),
-    }),
-  ),
+export const documentPatch = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .regex(/^[\p{L}\p{N}_ .-]+$/u, "nom de fichier invalide")
+    .optional(),
+  lang: z.enum(LANGUAGES).optional(),
+  content: z.unknown().optional(),
 });
 
-export type HubBackupPayload = z.infer<typeof hubBackupPayloadSchema>;
+export function validateDocumentContent(
+  kind: "cv" | "letter",
+  content: unknown,
+) {
+  return kind === "cv"
+    ? cvContent.parse(content)
+    : letterContent.parse(content);
+}
+
+export const snippetInput = z.object({
+  lang: z.enum(LANGUAGES).default("fr"),
+  title: requiredText(120),
+  text: requiredText(5000),
+});
+
+/** First problem, phrased for a toast. */
+export function firstIssue(error: unknown): string {
+  if (error instanceof z.ZodError) {
+    const issue = error.issues[0];
+    const field = issue.path.join(".");
+    return field ? `${field} : ${issue.message}` : issue.message;
+  }
+  return error instanceof Error ? error.message : String(error);
+}
