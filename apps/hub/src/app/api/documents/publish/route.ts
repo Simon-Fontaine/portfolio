@@ -1,16 +1,16 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { cvFileName, locales } from "@portfolio/content";
+import { revalidatePath } from "next/cache";
+import { NextResponse } from "next/server";
 import {
   computePublicCvInputHash,
   PUBLIC_CV_DIR,
   renderCv,
   resolvePublicCvSourceDate,
-} from "@portfolio/documents";
-import { loadVariants } from "@portfolio/documents/engine/variant";
-import { sha256, writeCvStamp } from "@portfolio/documents/pdf/stamp";
-import { revalidatePath } from "next/cache";
-import { NextResponse } from "next/server";
+} from "@/documents";
+import { loadVariants } from "@/documents/engine/variant";
+import { sha256, writeCvStamp } from "@/documents/pdf/stamp";
 
 export const dynamic = "force-dynamic";
 

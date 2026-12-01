@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import {
   archiveApplication,
   convertActivityToApplication,
@@ -41,8 +42,7 @@ import {
   updateDocument,
   updateEvent,
   updateSettings,
-} from "@portfolio/core";
-import { revalidatePath } from "next/cache";
+} from "@/server";
 import { getHub } from "../lib/db";
 import { renderHubDocumentPdf } from "../lib/document-render";
 

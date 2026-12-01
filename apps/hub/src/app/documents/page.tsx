@@ -1,8 +1,8 @@
-import { listDocuments } from "@portfolio/core";
-import { isPublicCvUpToDate } from "@portfolio/documents/pdf/stamp";
 import { DocumentsView } from "@/components/documents-view";
+import { isPublicCvUpToDate } from "@/documents/pdf/stamp";
 import { getHub } from "@/lib/db";
 import { getStudioCatalog } from "@/lib/studio-data";
+import { listDocuments } from "@/server";
 
 export const dynamic = "force-dynamic";
 

@@ -1,6 +1,5 @@
 "use client";
 
-import type { DocumentProvenance } from "@portfolio/core";
 import {
   Badge,
   Button,
@@ -17,6 +16,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { createDocumentAction } from "@/actions/hub-actions";
 import type { StudioCatalog } from "@/lib/studio-data";
+import type { DocumentProvenance } from "@/server";
 import { ProvenanceBadge } from "./badges";
 import { DocumentStudio, type StudioDocumentRecord } from "./document-studio";
 import { useHubUI } from "./hub-context";

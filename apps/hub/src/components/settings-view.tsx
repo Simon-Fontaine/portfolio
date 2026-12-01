@@ -1,10 +1,5 @@
 "use client";
 
-import type {
-  BackupHealth,
-  BackupImportPreview,
-  HubLanguage,
-} from "@portfolio/core";
 import {
   Badge,
   Button,
@@ -25,6 +20,7 @@ import {
   runWeeklyBackupAction,
   updateSettingsAction,
 } from "@/actions/hub-actions";
+import type { BackupHealth, BackupImportPreview, HubLanguage } from "@/server";
 import { formatBytes } from "./badges";
 import { useHubUI } from "./hub-context";
 

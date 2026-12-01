@@ -1,6 +1,5 @@
 "use client";
 
-import type { ForemReport } from "@portfolio/core";
 import {
   Badge,
   Button,
@@ -13,6 +12,7 @@ import {
 } from "@portfolio/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { ForemReport } from "@/server";
 import { useHubUI } from "./hub-context";
 
 export function ForemView({

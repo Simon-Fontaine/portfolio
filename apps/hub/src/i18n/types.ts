@@ -5,7 +5,7 @@ import type {
   AttachmentKind,
   DocumentProvenance,
   EventKind,
-} from "@portfolio/core";
+} from "@/server";
 
 export interface HubDictionary {
   appName: string;

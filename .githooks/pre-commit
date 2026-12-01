@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # Fast pre-commit hook: block commits when staged CV inputs diverge from
 # committed public CVs (`apps/web/public/cv/Simon_Fontaine_CV_{FR,EN}.pdf`)
-# or `packages/documents/cv-stamp.json`.
+# or `apps/hub/cv-stamp.json`.
 
 set -e
 
@@ -10,7 +10,7 @@ if [ -z "$STAGED" ]; then
   exit 0
 fi
 
-NEEDS_CV=$(printf '%s\n' "$STAGED" | grep -E '^(packages/content/cvs/generic\.md|packages/content/src/|packages/documents/src/(templates|pdf|engine)/|packages/ui/src/theme\.css|package-lock\.json|apps/web/public/cv/|packages/documents/cv-stamp\.json)' || true)
+NEEDS_CV=$(printf '%s\n' "$STAGED" | grep -E '^(packages/content/cvs/generic\.md|packages/content/src/|apps/hub/src/documents/(templates|pdf|engine)/|packages/ui/src/theme\.css|package-lock\.json|apps/web/public/cv/|packages/documents/cv-stamp\.json)' || true)
 
 if [ -z "$NEEDS_CV" ]; then
   exit 0
@@ -18,17 +18,17 @@ fi
 
 echo "CV inputs staged — verifying committed public CVs are up to date..."
 
-if ! npx --no-install tsx packages/documents/src/cli.ts check; then
+if ! npx --no-install tsx apps/hub/src/documents/cli.ts check; then
   echo ""
   echo "Commit blocked: public CVs are stale."
   echo "Run: npm run cv"
-  echo "Then stage: git add apps/web/public/cv/Simon_Fontaine_CV_FR.pdf apps/web/public/cv/Simon_Fontaine_CV_EN.pdf packages/documents/cv-stamp.json"
+  echo "Then stage: git add apps/web/public/cv/Simon_Fontaine_CV_FR.pdf apps/web/public/cv/Simon_Fontaine_CV_EN.pdf apps/hub/cv-stamp.json"
   exit 1
 fi
 
-if ! git diff --quiet -- apps/web/public/cv/Simon_Fontaine_CV_FR.pdf apps/web/public/cv/Simon_Fontaine_CV_EN.pdf packages/documents/cv-stamp.json; then
+if ! git diff --quiet -- apps/web/public/cv/Simon_Fontaine_CV_FR.pdf apps/web/public/cv/Simon_Fontaine_CV_EN.pdf apps/hub/cv-stamp.json; then
   echo ""
   echo "Commit blocked: regenerated public CVs or cv-stamp.json have unstaged changes."
-  echo "Stage them first: git add apps/web/public/cv/Simon_Fontaine_CV_FR.pdf apps/web/public/cv/Simon_Fontaine_CV_EN.pdf packages/documents/cv-stamp.json"
+  echo "Stage them first: git add apps/web/public/cv/Simon_Fontaine_CV_FR.pdf apps/web/public/cv/Simon_Fontaine_CV_EN.pdf apps/hub/cv-stamp.json"
   exit 1
 fi

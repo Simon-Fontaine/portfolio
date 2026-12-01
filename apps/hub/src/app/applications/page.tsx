@@ -1,6 +1,6 @@
-import { listApplications } from "@portfolio/core";
 import { ApplicationsTable } from "@/components/applications-table";
 import { getHub } from "@/lib/db";
+import { listApplications } from "@/server";
 
 export const dynamic = "force-dynamic";
 

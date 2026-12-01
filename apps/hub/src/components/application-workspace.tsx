@@ -1,12 +1,5 @@
 "use client";
 
-import type {
-  ApplicationKind,
-  ApplicationStatus,
-  AttachmentKind,
-  DocumentProvenance,
-  EventKind,
-} from "@portfolio/core";
 import {
   Badge,
   Button,
@@ -43,6 +36,13 @@ import {
   updateApplicationAction,
 } from "@/actions/hub-actions";
 import type { StudioCatalog } from "@/lib/studio-data";
+import type {
+  ApplicationKind,
+  ApplicationStatus,
+  AttachmentKind,
+  DocumentProvenance,
+  EventKind,
+} from "@/server";
 import {
   formatBytes,
   formatShortDate,

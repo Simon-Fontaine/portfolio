@@ -71,7 +71,7 @@ import {
   updateSettings,
   validateUploadFile,
   verifyStoredFile,
-} from "@portfolio/core";
+} from "../apps/hub/src/server";
 
 function withTempDir<T>(fn: (dir: string) => T): T {
   const dir = mkdtempSync(path.join(tmpdir(), "hub-core-test-"));

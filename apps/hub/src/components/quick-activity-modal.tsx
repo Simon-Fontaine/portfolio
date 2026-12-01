@@ -1,6 +1,5 @@
 "use client";
 
-import type { ActivityKind } from "@portfolio/core";
 import {
   Button,
   Dialog,
@@ -12,6 +11,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { createActivityAction } from "@/actions/hub-actions";
+import type { ActivityKind } from "@/server";
 import { useHubUI } from "./hub-context";
 
 const ACTIVITY_KINDS: ActivityKind[] = [

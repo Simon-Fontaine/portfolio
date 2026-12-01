@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { readZip } from "@portfolio/core";
+import { readZip } from "../../apps/hub/src/server";
 
 let acmeAppUrl = "";
 

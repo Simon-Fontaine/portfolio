@@ -1,6 +1,6 @@
-import { listCompaniesWithStats } from "@portfolio/core";
 import { CompaniesView } from "@/components/companies-view";
 import { getHub } from "@/lib/db";
+import { listCompaniesWithStats } from "@/server";
 
 export const dynamic = "force-dynamic";
 

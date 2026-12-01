@@ -1,8 +1,8 @@
 "use client";
 
-import type { ApplicationStatus, DocumentProvenance } from "@portfolio/core";
 import { Badge, type BadgeTone } from "@portfolio/ui";
 import type { HubDictionary } from "@/i18n/types";
+import type { ApplicationStatus, DocumentProvenance } from "@/server";
 
 const STATUS_TONES: Record<ApplicationStatus, BadgeTone> = {
   draft: "outline",

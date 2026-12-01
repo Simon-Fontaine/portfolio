@@ -11,9 +11,9 @@ import {
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import tailwindPostcss from "@tailwindcss/postcss";
 import postcss from "postcss";
+import { DOCUMENTS_SRC_DIR, THEME_CSS } from "../../paths";
 import { getSourceSansVersion, REPO_ROOT, resolveSourceSansDir } from "./stamp";
 
 export { getSourceSansVersion };
@@ -22,42 +22,7 @@ const nativeRequire = createRequire(
   /* turbopackIgnore: true */ import.meta.url,
 );
 
-function resolveDocumentsSrcDir(): string {
-  const start = path.dirname(fileURLToPath(import.meta.url));
-  const direct = path.resolve(/* turbopackIgnore: true */ start, "..");
-  if (
-    existsSync(
-      /* turbopackIgnore: true */ path.join(
-        direct,
-        "templates",
-        "cv-template.tsx",
-      ),
-    )
-  ) {
-    return direct;
-  }
-  let dir = path.resolve(/* turbopackIgnore: true */ start);
-  for (let i = 0; i < 10; i++) {
-    const candidate = path.join(dir, "packages", "documents", "src");
-    if (
-      existsSync(
-        /* turbopackIgnore: true */ path.join(
-          candidate,
-          "templates",
-          "cv-template.tsx",
-        ),
-      )
-    ) {
-      return candidate;
-    }
-    const parent = path.dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  return direct;
-}
-
-const srcDir = resolveDocumentsSrcDir();
+const srcDir = DOCUMENTS_SRC_DIR;
 
 const LATIN_RANGE =
   "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD";
@@ -162,13 +127,13 @@ function writeCacheAtomic(
 /**
  * Deterministic SHA-256 hash over every input that affects the compiled print
  * Tailwind stylesheet (`@portfolio/ui/theme.css`, all template components in
- * `packages/documents/src/templates/`, and `@tailwindcss/postcss` version).
+ * `apps/hub/src/documents/templates/`, and `@tailwindcss/postcss` version).
  */
 export function computeDocumentTailwindInputHash(): string {
   const hash = createHash("sha256");
   hash.update(`tailwindcss-postcss:${getTailwindPostcssVersion()}\n`);
 
-  const themeFile = path.join(REPO_ROOT, "packages", "ui", "src", "theme.css");
+  const themeFile = THEME_CSS;
   const templateFiles = collectFilesRecursive(path.join(srcDir, "templates"));
   const inputs = [themeFile, ...templateFiles];
 

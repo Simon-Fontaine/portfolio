@@ -1,6 +1,5 @@
 "use client";
 
-import type { ActivityKind } from "@portfolio/core";
 import {
   Badge,
   Button,
@@ -21,6 +20,7 @@ import {
   restoreActivityAction,
   softDeleteActivityAction,
 } from "@/actions/hub-actions";
+import type { ActivityKind } from "@/server";
 import { formatShortDate } from "./badges";
 import { useHubUI } from "./hub-context";
 

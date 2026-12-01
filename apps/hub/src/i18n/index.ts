@@ -1,4 +1,4 @@
-import type { HubLanguage } from "@portfolio/core";
+import type { HubLanguage } from "@/server";
 import { en } from "./en";
 import { fr } from "./fr";
 import type { HubDictionary } from "./types";

@@ -1,6 +1,6 @@
-import { listActivities } from "@portfolio/core";
 import { ActivitiesView } from "@/components/activities-view";
 import { getHub } from "@/lib/db";
+import { listActivities } from "@/server";
 
 export const dynamic = "force-dynamic";
 

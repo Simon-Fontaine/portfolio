@@ -1,9 +1,9 @@
 "use client";
 
-import type { AttachmentKind } from "@portfolio/core";
 import { Badge, Button, Dialog, Select, useToast } from "@portfolio/ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import type { AttachmentKind } from "@/server";
 import { formatBytes } from "./badges";
 import { useHubUI } from "./hub-context";
 

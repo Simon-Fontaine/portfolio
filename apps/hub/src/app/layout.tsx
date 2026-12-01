@@ -1,4 +1,3 @@
-import { listApplications } from "@portfolio/core";
 import { ToastProvider } from "@portfolio/ui";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
@@ -6,6 +5,7 @@ import { HubProvider } from "@/components/hub-context";
 import { HubShell } from "@/components/hub-shell";
 import { getDictionary } from "@/i18n";
 import { getHub, getHubLanguage } from "@/lib/db";
+import { listApplications } from "@/server";
 import "./globals.css";
 
 export const dynamic = "force-dynamic";

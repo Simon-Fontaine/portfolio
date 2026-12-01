@@ -11,6 +11,7 @@ import {
   PUBLISHED_CV_NAME,
 } from "@portfolio/content";
 import { profile } from "@portfolio/content/master";
+import { createElement } from "react";
 import {
   buildPrintHtml,
   closePdfBrowser,
@@ -25,7 +26,7 @@ import {
   renderCvFromProfile,
   renderForemReportHtmlPdf,
   renderLetter,
-} from "@portfolio/documents";
+} from "../apps/hub/src/documents";
 import {
   datedLetterId,
   EXAMPLES_DIR,
@@ -33,26 +34,26 @@ import {
   loadLetterFile,
   loadLetters,
   parseLetter,
-} from "@portfolio/documents/engine/letter";
+} from "../apps/hub/src/documents/engine/letter";
 import {
   isNewId,
   letterTemplate,
   variantTemplate,
-} from "@portfolio/documents/engine/scaffold";
+} from "../apps/hub/src/documents/engine/scaffold";
 import {
   applyVariant,
   loadVariants,
   parseVariant,
-} from "@portfolio/documents/engine/variant";
-import { getPdfBrowser } from "@portfolio/documents/pdf/browser";
-import { readCvStamp } from "@portfolio/documents/pdf/stamp";
+} from "../apps/hub/src/documents/engine/variant";
+import { getPdfBrowser } from "../apps/hub/src/documents/pdf/browser";
+import { readCvStamp } from "../apps/hub/src/documents/pdf/stamp";
 import {
   clearDocumentCssMemoryCache,
   computeDocumentTailwindInputHash,
   getDocumentFontsCss,
   getDocumentTailwindCompileCount,
   getDocumentTailwindCss,
-} from "@portfolio/documents/pdf/styles";
+} from "../apps/hub/src/documents/pdf/styles";
 import {
   CV_PAGE_CSS,
   CvTemplate,
@@ -64,8 +65,7 @@ import {
   LETTER_PAGE_CSS,
   LetterTemplate,
   PRESET_PADDING,
-} from "@portfolio/documents/templates";
-import { createElement } from "react";
+} from "../apps/hub/src/documents/templates";
 
 // Assembled at run time so that this file passes its own "no phone number" scan.
 const fakePhone = ["+00", "000", "00", "00", "00"].join(" ");
@@ -947,7 +947,7 @@ describe("repository hygiene", () => {
           `${file} imports the document generator (${spec})`,
         );
     // Generator → website UI: forbidden.
-    for (const file of walk("packages/documents/src"))
+    for (const file of walk("apps/hub/src/documents"))
       for (const spec of importsOf(file))
         assert.ok(
           !/(apps\/web|^@\/|@portfolio\/web)/.test(spec),

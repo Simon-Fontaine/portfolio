@@ -1,10 +1,10 @@
+import { DashboardView } from "@/components/dashboard-view";
+import { getHub } from "@/lib/db";
 import {
   getBackupHealth,
   getDashboardTriage,
   listApplications,
-} from "@portfolio/core";
-import { DashboardView } from "@/components/dashboard-view";
-import { getHub } from "@/lib/db";
+} from "@/server";
 
 export const dynamic = "force-dynamic";
 

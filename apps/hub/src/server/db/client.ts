@@ -1,6 +1,5 @@
 import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import { eq } from "drizzle-orm";
 import {
@@ -8,40 +7,12 @@ import {
   drizzle,
 } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { HUB_DIR, REPO_ROOT } from "../../paths";
 import { nowIso } from "../dates";
 import * as schema from "./schema";
 
-function findMonorepoRoot(startDir: string): string {
-  let dir = path.resolve(/* turbopackIgnore: true */ startDir);
-  for (let i = 0; i < 10; i++) {
-    if (
-      existsSync(
-        /* turbopackIgnore: true */ path.join(
-          dir,
-          "packages",
-          "core",
-          "drizzle",
-        ),
-      )
-    ) {
-      return dir;
-    }
-    const parent = path.dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  return path.resolve(startDir, "..", "..", "..", "..");
-}
-
-export const CORE_REPO_ROOT = findMonorepoRoot(
-  path.dirname(fileURLToPath(import.meta.url)),
-);
-export const MIGRATIONS_DIR = path.join(
-  CORE_REPO_ROOT,
-  "packages",
-  "core",
-  "drizzle",
-);
+export const CORE_REPO_ROOT = REPO_ROOT;
+export const MIGRATIONS_DIR = path.join(HUB_DIR, "drizzle");
 
 export type HubDrizzleDb = BetterSQLite3Database<typeof schema>;
 

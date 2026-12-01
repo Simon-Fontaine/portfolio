@@ -1,11 +1,11 @@
+import { ForemView } from "@/components/forem-view";
+import { getHub } from "@/lib/db";
 import {
   buildForemReport,
   defaultForemPeriod,
   getSettings,
   todayBrussels,
-} from "@portfolio/core";
-import { ForemView } from "@/components/forem-view";
-import { getHub } from "@/lib/db";
+} from "@/server";
 
 export const dynamic = "force-dynamic";
 

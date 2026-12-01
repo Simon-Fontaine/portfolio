@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
+import type { PrivateDetails } from "@/documents/engine/types";
 import {
   CORE_REPO_ROOT,
   createDailySnapshot,
@@ -9,8 +10,7 @@ import {
   openHubDb,
   resolveHubDataDir,
   todayBrussels,
-} from "@portfolio/core";
-import type { PrivateDetails } from "@portfolio/documents/engine/types";
+} from "@/server";
 
 const globalForHub = globalThis as unknown as {
   __hubContext?: HubContext;

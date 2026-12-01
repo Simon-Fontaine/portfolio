@@ -1,17 +1,5 @@
 "use client";
 
-import type { DocumentProvenance } from "@portfolio/core";
-import type {
-  Letter,
-  LocalizedProfile,
-} from "@portfolio/documents/engine/types";
-import {
-  A4PreviewFrame,
-  CvTemplate,
-  getLabels,
-  LetterTemplate,
-  type PageFitState,
-} from "@portfolio/documents/templates";
 import {
   Badge,
   Button,
@@ -26,11 +14,20 @@ import {
   duplicateDocumentAction,
   updateDocumentAction,
 } from "@/actions/hub-actions";
+import type { Letter, LocalizedProfile } from "@/documents/engine/types";
+import {
+  A4PreviewFrame,
+  CvTemplate,
+  getLabels,
+  LetterTemplate,
+  type PageFitState,
+} from "@/documents/templates";
 import type {
   CvDocumentContent,
   LetterDocumentContent,
 } from "@/lib/document-render";
 import type { StudioCatalog } from "@/lib/studio-data";
+import type { DocumentProvenance } from "@/server";
 import { ProvenanceBadge } from "./badges";
 import { useHubUI } from "./hub-context";
 

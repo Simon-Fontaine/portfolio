@@ -1,7 +1,7 @@
-import { type AttachmentKind, confirmEmailImport } from "@portfolio/core";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getHub } from "@/lib/db";
+import { type AttachmentKind, confirmEmailImport } from "@/server";
 
 export const dynamic = "force-dynamic";
 

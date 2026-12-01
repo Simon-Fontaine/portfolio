@@ -69,12 +69,7 @@ const nextConfig: NextConfig = {
     "@tailwindcss/oxide",
     "lightningcss",
   ],
-  transpilePackages: [
-    "@portfolio/content",
-    "@portfolio/ui",
-    "@portfolio/core",
-    "@portfolio/documents",
-  ],
+  transpilePackages: ["@portfolio/content", "@portfolio/ui"],
   turbopack: {
     root: repoRoot,
   },

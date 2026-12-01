@@ -1,6 +1,5 @@
 "use client";
 
-import type { ApplicationStatus, TriageItem } from "@portfolio/core";
 import {
   Badge,
   Button,
@@ -14,6 +13,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import type { ApplicationStatus, TriageItem } from "@/server";
 import { formatShortDate, StatusBadge } from "./badges";
 import { useHubUI } from "./hub-context";
 

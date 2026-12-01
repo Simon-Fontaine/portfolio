@@ -1,8 +1,8 @@
-import { getApplicationDetail } from "@portfolio/core";
 import { notFound } from "next/navigation";
 import { ApplicationWorkspace } from "@/components/application-workspace";
 import { getHub } from "@/lib/db";
 import { getStudioCatalog } from "@/lib/studio-data";
+import { getApplicationDetail } from "@/server";
 
 export const dynamic = "force-dynamic";
 

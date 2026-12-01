@@ -1,10 +1,10 @@
 "use client";
 
-import type { SearchHit } from "@portfolio/core";
 import { Badge, Dialog, Input, Kbd } from "@portfolio/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { searchHubAction } from "@/actions/hub-actions";
+import type { SearchHit } from "@/server";
 import { useHubUI } from "./hub-context";
 
 interface PaletteItem {

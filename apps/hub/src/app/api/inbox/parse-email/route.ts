@@ -1,11 +1,11 @@
+import { NextResponse } from "next/server";
+import { getHub } from "@/lib/db";
 import {
   parseEmailFile,
   suggestApplicationsForEmail,
   UploadValidationError,
   validateUploadFile,
-} from "@portfolio/core";
-import { NextResponse } from "next/server";
-import { getHub } from "@/lib/db";
+} from "@/server";
 
 export const dynamic = "force-dynamic";
 

@@ -1,6 +1,6 @@
-import { getBackupHealth, getSettings, listSnapshots } from "@portfolio/core";
 import { SettingsView } from "@/components/settings-view";
 import { getHub } from "@/lib/db";
+import { getBackupHealth, getSettings, listSnapshots } from "@/server";
 
 export const dynamic = "force-dynamic";
 

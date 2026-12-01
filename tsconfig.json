@@ -2,16 +2,25 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "paths": {
-      "@/*": ["./apps/web/src/*"]
+      "@/*": [
+        "./apps/web/src/*"
+      ]
     }
   },
   "include": [
     "packages/**/*.ts",
     "packages/**/*.tsx",
+    "apps/hub/src/paths.ts",
+    "apps/hub/src/server/**/*.ts",
+    "apps/hub/src/documents/**/*.ts",
+    "apps/hub/src/documents/**/*.tsx",
     "tests/**/*.ts",
     "tests/**/*.tsx",
     "playwright.config.ts",
     "playwright.hub.config.ts"
   ],
-  "exclude": ["node_modules", "apps/**/.next"]
+  "exclude": [
+    "node_modules",
+    "apps/**/.next"
+  ]
 }

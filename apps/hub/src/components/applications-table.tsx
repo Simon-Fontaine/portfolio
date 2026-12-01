@@ -1,6 +1,5 @@
 "use client";
 
-import type { ApplicationKind, ApplicationStatus } from "@portfolio/core";
 import {
   Badge,
   Button,
@@ -28,6 +27,7 @@ import {
   softDeleteApplicationAction,
   updateApplicationAction,
 } from "@/actions/hub-actions";
+import type { ApplicationKind, ApplicationStatus } from "@/server";
 import { formatShortDate, StatusBadge } from "./badges";
 import { useHubUI } from "./hub-context";
 

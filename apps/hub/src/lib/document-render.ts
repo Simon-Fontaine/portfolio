@@ -1,15 +1,12 @@
 import { type Locale, localize } from "@portfolio/content";
 import { profile } from "@portfolio/content/master";
-import { renderCvFromProfile, renderLetter } from "@portfolio/documents";
-import type {
-  Letter,
-  LocalizedProfile,
-} from "@portfolio/documents/engine/types";
+import { renderCvFromProfile, renderLetter } from "@/documents";
+import type { Letter, LocalizedProfile } from "@/documents/engine/types";
 import {
   applyVariant,
   findVariant,
   loadVariants,
-} from "@portfolio/documents/engine/variant";
+} from "@/documents/engine/variant";
 import { getPrivateDetails } from "./db";
 
 export interface CvDocumentContent {

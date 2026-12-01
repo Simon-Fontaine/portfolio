@@ -3,11 +3,8 @@ import { profile } from "@portfolio/content/master";
 import type {
   LocalizedProfile,
   PrivateDetails,
-} from "@portfolio/documents/engine/types";
-import {
-  applyVariant,
-  loadVariants,
-} from "@portfolio/documents/engine/variant";
+} from "@/documents/engine/types";
+import { applyVariant, loadVariants } from "@/documents/engine/variant";
 import { getPrivateDetails } from "./db";
 
 export interface StudioVariantOption {

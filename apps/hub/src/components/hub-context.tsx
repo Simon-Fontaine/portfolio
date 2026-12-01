@@ -1,6 +1,5 @@
 "use client";
 
-import type { HubLanguage } from "@portfolio/core";
 import {
   createContext,
   type ReactNode,
@@ -11,6 +10,7 @@ import {
   useState,
 } from "react";
 import type { HubDictionary } from "@/i18n/types";
+import type { HubLanguage } from "@/server";
 
 export interface AppSummaryOption {
   id: number;

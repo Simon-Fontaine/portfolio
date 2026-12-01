@@ -1,6 +1,5 @@
 "use client";
 
-import type { ApplicationKind, ApplicationStatus } from "@portfolio/core";
 import {
   Badge,
   Button,
@@ -17,6 +16,7 @@ import {
   createApplicationAction,
   fetchOfferUrlAction,
 } from "@/actions/hub-actions";
+import type { ApplicationKind, ApplicationStatus } from "@/server";
 import { useHubUI } from "./hub-context";
 
 const KINDS: ApplicationKind[] = ["offer", "spontaneous", "agency", "inbound"];

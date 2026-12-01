@@ -9,37 +9,20 @@ import {
 } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { CV_PUBLIC_DIR, cvFileName, locales } from "@portfolio/content";
+import { cvFileName, locales } from "@portfolio/content";
+import {
+  DOCUMENTS_SRC_DIR,
+  HUB_DIR,
+  PUBLIC_CV_DIR,
+  REPO_ROOT,
+  THEME_CSS,
+} from "../../paths";
 
 const nativeRequire = createRequire(
   /* turbopackIgnore: true */ import.meta.url,
 );
 
-function findRepoRoot(): string {
-  const start = path.dirname(fileURLToPath(import.meta.url));
-  let dir = path.resolve(/* turbopackIgnore: true */ start);
-  for (let i = 0; i < 10; i++) {
-    if (
-      existsSync(
-        /* turbopackIgnore: true */ path.join(
-          dir,
-          "packages",
-          "documents",
-          "package.json",
-        ),
-      )
-    ) {
-      return dir;
-    }
-    const parent = path.dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  return path.resolve(start, "..", "..", "..", "..");
-}
-
-export const REPO_ROOT = findRepoRoot();
+export { REPO_ROOT };
 
 export function resolveSourceSansDir(): string {
   // `@fontsource/source-sans-3` is declared in `serverExternalPackages` in apps/hub,
@@ -57,15 +40,8 @@ export function getSourceSansVersion(): string {
   return pkg.version;
 }
 
-const packageDir = path.join(REPO_ROOT, "packages", "documents");
-export const PUBLIC_CV_DIR = path.join(
-  REPO_ROOT,
-  "apps",
-  "web",
-  "public",
-  CV_PUBLIC_DIR,
-);
-export const CV_STAMP_FILE = path.join(packageDir, "cv-stamp.json");
+export { PUBLIC_CV_DIR };
+export const CV_STAMP_FILE = path.join(HUB_DIR, "cv-stamp.json");
 
 export interface CvStamp {
   inputHash: string;
@@ -94,16 +70,10 @@ export function publicCvInputPaths(): string[] {
   return [
     path.join(REPO_ROOT, "packages", "content", "cvs", "generic.md"),
     ...collectFiles(path.join(REPO_ROOT, "packages", "content", "src")),
-    ...collectFiles(
-      path.join(REPO_ROOT, "packages", "documents", "src", "templates"),
-    ),
-    ...collectFiles(
-      path.join(REPO_ROOT, "packages", "documents", "src", "pdf"),
-    ),
-    ...collectFiles(
-      path.join(REPO_ROOT, "packages", "documents", "src", "engine"),
-    ),
-    path.join(REPO_ROOT, "packages", "ui", "src", "theme.css"),
+    ...collectFiles(path.join(DOCUMENTS_SRC_DIR, "templates")),
+    ...collectFiles(path.join(DOCUMENTS_SRC_DIR, "pdf")),
+    ...collectFiles(path.join(DOCUMENTS_SRC_DIR, "engine")),
+    THEME_CSS,
   ].sort();
 }
 
