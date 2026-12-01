@@ -7,14 +7,13 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
-import { isLocalized, locales, type Period } from "@portfolio/content";
 import {
-  BASE_FILE,
-  CVS_DIR,
+  isLocalized,
+  locales,
+  type Period,
   parseProfile,
-  profile,
-} from "@portfolio/content/master";
-import { parseMarkdown } from "@portfolio/content/read";
+} from "@portfolio/content";
+import { PROFILE_FILE, profile } from "@portfolio/content/master";
 import { ui } from "@/content/ui";
 
 /** Visit every string in a content tree, with a readable path for errors. */
@@ -136,19 +135,17 @@ describe("content", () => {
 
   test("the profile loader reports mistakes with the field name", () => {
     const broken = (patch: (p: Record<string, unknown>) => void) => {
-      // Start from the raw YAML, exactly as written in the file.
-      const source = readFileSync(path.join(CVS_DIR, BASE_FILE), "utf8");
-      const { data } = parseMarkdown(source, BASE_FILE);
-      const copy = (data as { profile: Record<string, unknown> }).profile;
-      assert.doesNotThrow(() => parseProfile(copy, BASE_FILE));
+      // Start from the raw JSON, exactly as written in the file.
+      const copy = JSON.parse(readFileSync(PROFILE_FILE, "utf8"));
+      assert.doesNotThrow(() => parseProfile(copy));
       patch(copy);
-      return () => parseProfile(copy, BASE_FILE);
+      return () => parseProfile(copy);
     };
     assert.throws(
       broken((p) => {
         p.headline = { fr: "seulement" };
       }),
-      /profile\.headline: needs a text for each language \(missing: en\)/,
+      /profile\.headline: must be a text, or \{ fr, en \} with both languages/,
     );
     assert.throws(
       broken((p) => {
@@ -161,7 +158,7 @@ describe("content", () => {
       broken((p) => {
         p.projets = [];
       }),
-      /unknown field `projets`/,
+      /Unrecognized key.*projets/,
     );
   });
 });

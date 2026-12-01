@@ -1,12 +1,7 @@
-import { type Locale, localize } from "@portfolio/content";
-import { profile } from "@portfolio/content/master";
+import { type Locale, localize, resolveCv } from "@portfolio/content";
+import { loadCvVariants, loadProfile } from "@portfolio/content/master";
 import { renderCvFromProfile, renderLetter } from "@/documents";
 import type { Letter, LocalizedProfile } from "@/documents/engine/types";
-import {
-  applyVariant,
-  findVariant,
-  loadVariants,
-} from "@/documents/engine/variant";
 import { getPrivateDetails } from "./db";
 
 export interface CvDocumentContent {
@@ -50,13 +45,14 @@ export function resolveCvProfileFromContent(
   } catch {
     parsed = {};
   }
-  const variants = loadVariants();
+  const master = loadProfile();
+  const variants = loadCvVariants(master);
   const variant =
-    (parsed.variant ? findVariant(variants, parsed.variant) : undefined) ??
+    variants.find((v) => v.id === parsed.variant) ??
     variants.find((v) => v.publish) ??
     variants[0];
 
-  const narrowed = variant ? applyVariant(profile, variant) : profile;
+  const narrowed = variant ? resolveCv(master, variant).profile : master;
   const resolved = localize(narrowed, locale);
 
   const filteredProjects = parsed.selectedProjects?.length
@@ -95,8 +91,6 @@ export function resolveLetterFromContent(
     .replace(/\.pdf$/i, "")
     .replace(/[^a-zA-Z0-9_-]+/g, "_");
   return {
-    id: safeName.toLowerCase(),
-    file: "hub-studio.md",
     name: safeName,
     lang,
     cv: parsed.cv || undefined,
@@ -151,7 +145,7 @@ export async function renderHubDocumentPdf(doc: {
     doc.title,
     doc.sentAt ?? today,
   );
-  const pdf = await renderLetter(letter, loadVariants(), details);
+  const pdf = await renderLetter(letter, details);
   return {
     pdf,
     filename: `${letter.name}.pdf`,

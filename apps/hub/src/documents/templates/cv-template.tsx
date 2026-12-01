@@ -1,4 +1,10 @@
-import { formatPeriod, formatPlace, type Locale } from "@portfolio/content";
+import {
+  CV_SECTIONS,
+  type CvSectionId,
+  formatPeriod,
+  formatPlace,
+  type Locale,
+} from "@portfolio/content";
 import type { ReactNode } from "react";
 import type { LocalizedProfile, PrivateDetails } from "../engine/types";
 import { DocumentHeader } from "./document-header";
@@ -129,11 +135,14 @@ export function CvTemplate({
   locale,
   labels,
   details = {},
+  sections = CV_SECTIONS,
 }: {
   profile: LocalizedProfile;
   locale: Locale;
   labels: Labels;
   details?: PrivateDetails;
+  /** Section order; sections not listed are left out. */
+  sections?: readonly CvSectionId[];
 }) {
   const period = (value: Parameters<typeof formatPeriod>[0]) =>
     formatPeriod(value, locale, labels.present);
@@ -159,68 +168,72 @@ export function CvTemplate({
     >
       <DocumentHeader profile={p} labels={labels} details={details} />
 
-      {p.experience.length > 0 && (
-        <CvSection title={labels.sections.experience}>
-          {p.experience.map((job) => (
-            <CvEntry
-              key={job.id}
-              title={job.role}
-              subtitle={job.organization}
-              subtitleUrl={job.url}
-              period={period(job.period)}
-              place={formatPlace(job.location)}
-              tech={job.tech}
-              summary={job.summary}
-              highlights={bullets(job.highlights)}
-            />
-          ))}
-        </CvSection>
-      )}
-
-      {p.projects.length > 0 && (
-        <CvSection title={labels.sections.projects}>
-          {p.projects.map((project) => (
-            <CvEntry
-              key={project.id}
-              title={project.name}
-              titleUrl={project.demo ?? project.repository}
-              note={project.context}
-              period={project.period && period(project.period)}
-              tech={project.tech}
-              summary={project.summary}
-              highlights={bullets(project.highlights)}
-            />
-          ))}
-        </CvSection>
-      )}
-
-      {p.education.length > 0 && (
-        <CvSection title={labels.sections.education}>
-          {p.education.map((item) => (
-            <CvEntry
-              key={item.id}
-              title={item.degree}
-              subtitle={item.school}
-              subtitleUrl={item.url}
-              period={period(item.period)}
-              place={formatPlace(item.location)}
-              summary={item.summary}
-            />
-          ))}
-        </CvSection>
-      )}
-
-      <CvSection title={labels.sections.skills}>
-        {skillLines.map((line) => (
-          <p key={line.label} className="mt-0 mb-[1.4pt] last:mb-0">
-            <strong className="font-bold">
-              {line.label}
-              {labels.colon}
-            </strong>
-            {line.value}
-          </p>
-        ))}
-      </CvSection>
+      {sections.map((id) => {
+        if (id === "experience")
+          return p.experience.length > 0 ? (
+            <CvSection key={id} title={labels.sections.experience}>
+              {p.experience.map((job) => (
+                <CvEntry
+                  key={job.id}
+                  title={job.role}
+                  subtitle={job.organization}
+                  subtitleUrl={job.url}
+                  period={period(job.period)}
+                  place={formatPlace(job.location)}
+                  tech={job.tech}
+                  summary={job.summary}
+                  highlights={bullets(job.highlights)}
+                />
+              ))}
+            </CvSection>
+          ) : null;
+        if (id === "projects")
+          return p.projects.length > 0 ? (
+            <CvSection key={id} title={labels.sections.projects}>
+              {p.projects.map((project) => (
+                <CvEntry
+                  key={project.id}
+                  title={project.name}
+                  titleUrl={project.demo ?? project.repository}
+                  note={project.context}
+                  period={project.period && period(project.period)}
+                  tech={project.tech}
+                  summary={project.summary}
+                  highlights={bullets(project.highlights)}
+                />
+              ))}
+            </CvSection>
+          ) : null;
+        if (id === "education")
+          return p.education.length > 0 ? (
+            <CvSection key={id} title={labels.sections.education}>
+              {p.education.map((item) => (
+                <CvEntry
+                  key={item.id}
+                  title={item.degree}
+                  subtitle={item.school}
+                  subtitleUrl={item.url}
+                  period={period(item.period)}
+                  place={formatPlace(item.location)}
+                  summary={item.summary}
+                />
+              ))}
+            </CvSection>
+          ) : null;
+        return (
+          <CvSection key={id} title={labels.sections.skills}>
+            {skillLines.map((line) => (
+              <p key={line.label} className="mt-0 mb-[1.4pt] last:mb-0">
+                <strong className="font-bold">
+                  {line.label}
+                  {labels.colon}
+                </strong>
+                {line.value}
+              </p>
+            ))}
+          </CvSection>
+        );
+      })}
     </div>
   );
 }

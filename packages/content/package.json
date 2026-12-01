@@ -7,14 +7,15 @@
   "exports": {
     ".": "./src/index.ts",
     "./master": "./src/master.ts",
-    "./read": "./src/read.ts",
     "./types": "./src/types.ts",
     "./i18n": "./src/i18n/config.ts",
     "./localize": "./src/i18n/localize.ts",
     "./format": "./src/format.ts",
-    "./cv": "./src/cv.ts"
+    "./cv": "./src/cv.ts",
+    "./schema": "./src/schema.ts",
+    "./cv-spec": "./src/cv-spec.ts"
   },
   "dependencies": {
-    "yaml": "^2.9.1"
+    "zod": "^4.3.6"
   }
 }

@@ -1,10 +1,9 @@
-import { localize } from "@portfolio/content";
-import { profile } from "@portfolio/content/master";
+import { localize, resolveCv } from "@portfolio/content";
+import { loadCvVariants, loadProfile } from "@portfolio/content/master";
 import type {
   LocalizedProfile,
   PrivateDetails,
 } from "@/documents/engine/types";
-import { applyVariant, loadVariants } from "@/documents/engine/variant";
 import { getPrivateDetails } from "./db";
 
 export interface StudioVariantOption {
@@ -22,20 +21,17 @@ export interface StudioCatalog {
 }
 
 export function getStudioCatalog(): StudioCatalog {
-  const variants = loadVariants().map((v) => {
-    const narrowed = applyVariant(profile, v);
+  const master = loadProfile();
+  const variants = loadCvVariants(master).map((v) => {
+    const narrowed = resolveCv(master, v).profile;
     return {
       id: v.id,
-      name: v.name,
+      name: v.fileName,
       publish: v.publish,
-      languages: v.languages,
+      languages: ["fr", "en"] as ("fr" | "en")[],
       fr: localize(narrowed, "fr"),
       en: localize(narrowed, "en"),
     };
   });
-
-  return {
-    variants,
-    privateDetails: getPrivateDetails(),
-  };
+  return { variants, privateDetails: getPrivateDetails() };
 }

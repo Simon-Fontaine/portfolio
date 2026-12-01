@@ -1,0 +1,163 @@
+[
+  {
+    "id": "generic",
+    "name": "Général",
+    "fileName": "Simon_Fontaine_CV",
+    "publish": true,
+    "sections": [
+      {
+        "id": "experience",
+        "entries": [
+          {
+            "id": "3d-side"
+          },
+          {
+            "id": "student-jobs"
+          }
+        ]
+      },
+      {
+        "id": "projects",
+        "entries": [
+          {
+            "id": "scrimflow"
+          },
+          {
+            "id": "enterprise-network"
+          }
+        ]
+      },
+      {
+        "id": "education",
+        "entries": [
+          {
+            "id": "ephec"
+          },
+          {
+            "id": "seneca"
+          },
+          {
+            "id": "secondary"
+          },
+          {
+            "id": "primary"
+          }
+        ]
+      },
+      {
+        "id": "skills",
+        "entries": [
+          {
+            "id": "development"
+          },
+          {
+            "id": "data"
+          },
+          {
+            "id": "systems"
+          },
+          {
+            "id": "tools"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cybersecurity",
+    "name": "Cybersécurité",
+    "fileName": "Simon_Fontaine_CV_Cybersecurity",
+    "publish": false,
+    "headline": {
+      "fr": "Informaticien junior | Cybersécurité, systèmes et réseaux",
+      "en": "Junior IT Specialist | Cybersecurity, Systems and Networks"
+    },
+    "sections": [
+      {
+        "id": "experience",
+        "entries": [
+          {
+            "id": "3d-side"
+          },
+          {
+            "id": "student-jobs"
+          }
+        ]
+      },
+      {
+        "id": "projects",
+        "entries": [
+          {
+            "id": "enterprise-network",
+            "bullets": [
+              {
+                "id": "docker-deploy"
+              },
+              {
+                "id": "db-backups"
+              },
+              {
+                "id": "web-app"
+              }
+            ]
+          },
+          {
+            "id": "scrimflow",
+            "bullets": [
+              {
+                "id": "auth"
+              },
+              {
+                "id": "deploy"
+              },
+              {
+                "id": "data-api"
+              },
+              {
+                "id": "gemini"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "education",
+        "entries": [
+          {
+            "id": "ephec",
+            "summary": {
+              "fr": "Diplôme obtenu en juin 2026. Formation polyvalente couvrant la cybersécurité, l'administration des systèmes et réseaux, le développement logiciel, la conception et la gestion de bases de données et les aspects juridiques de l'informatique, notamment le RGPD.",
+              "en": "Graduated in June 2026. A broad programme covering cybersecurity, system and network administration, software development, database design and management and the legal side of IT, including the GDPR."
+            }
+          },
+          {
+            "id": "seneca"
+          },
+          {
+            "id": "secondary"
+          },
+          {
+            "id": "primary"
+          }
+        ]
+      },
+      {
+        "id": "skills",
+        "entries": [
+          {
+            "id": "systems"
+          },
+          {
+            "id": "tools"
+          },
+          {
+            "id": "development"
+          },
+          {
+            "id": "data"
+          }
+        ]
+      }
+    ]
+  }
+]

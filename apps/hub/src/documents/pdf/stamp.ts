@@ -9,8 +9,10 @@ import {
 } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { cvFileName, locales } from "@portfolio/content";
+import { cvFileName, locales, resolveCv } from "@portfolio/content";
+import { loadCvVariants, loadProfile } from "@portfolio/content/master";
 import {
+  CONTENT_DIR,
   DOCUMENTS_SRC_DIR,
   HUB_DIR,
   PUBLIC_CV_DIR,
@@ -68,13 +70,42 @@ function collectFiles(target: string): string[] {
  */
 export function publicCvInputPaths(): string[] {
   return [
-    path.join(REPO_ROOT, "packages", "content", "cvs", "generic.md"),
-    ...collectFiles(path.join(REPO_ROOT, "packages", "content", "src")),
+    path.join(CONTENT_DIR, "data", "profile.json"),
+    path.join(CONTENT_DIR, "data", "cv-variants.json"),
+    ...collectFiles(path.join(CONTENT_DIR, "src")),
     ...collectFiles(path.join(DOCUMENTS_SRC_DIR, "templates")),
     ...collectFiles(path.join(DOCUMENTS_SRC_DIR, "pdf")),
-    ...collectFiles(path.join(DOCUMENTS_SRC_DIR, "engine")),
     THEME_CSS,
   ].sort();
+}
+
+/**
+ * What the public CV prints: the published variant resolved against the
+ * profile. Website-only fields (about, availability, images…) are left out, so
+ * editing them does not make the public PDFs stale.
+ */
+export function publicCvContent(): unknown {
+  const master = loadProfile();
+  const published = loadCvVariants(master).find((v) => v.publish);
+  if (!published) throw new Error("No CV variant is published.");
+  const { profile: p, sections } = resolveCv(master, published);
+  return {
+    fileName: published.fileName,
+    sections,
+    name: p.name,
+    headline: p.headline,
+    email: p.email,
+    website: p.website,
+    social: p.social,
+    location: p.location,
+    experience: p.experience,
+    projects: p.projects.map(
+      ({ image, screenshot, featured, ...rest }) => rest,
+    ),
+    education: p.education,
+    skills: p.skills,
+    languages: p.languages,
+  };
 }
 
 export function sha256(buf: Buffer | string): string {
@@ -154,7 +185,10 @@ export function resolvePublicCvSourceDate(inputHash: string): Date {
 export function computePublicCvInputHash(): string {
   const hash = createHash("sha256");
   hash.update(`source-sans-3:${getSourceSansVersion()}\n`);
+  hash.update(`CONTENT:${JSON.stringify(publicCvContent())}
+`);
   for (const file of publicCvInputPaths()) {
+    if (file.endsWith(".json")) continue; // hashed above, as printed content
     const rel = path.relative(REPO_ROOT, file).replace(/\\/g, "/");
     hash.update(`FILE:${rel}\n`);
     // Normalize CRLF → LF so hashes match identically on Windows and Linux CI.

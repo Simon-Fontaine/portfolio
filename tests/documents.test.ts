@@ -6,11 +6,14 @@ import { after, describe, test } from "node:test";
 import {
   cvFileName,
   cvHref,
+  cvSpecProblems,
   locales,
   localize,
   PUBLISHED_CV_NAME,
+  parseCvVariants,
+  resolveCv,
 } from "@portfolio/content";
-import { profile } from "@portfolio/content/master";
+import { loadCvVariants, profile } from "@portfolio/content/master";
 import { createElement } from "react";
 import {
   buildPrintHtml,
@@ -27,24 +30,7 @@ import {
   renderForemReportHtmlPdf,
   renderLetter,
 } from "../apps/hub/src/documents";
-import {
-  datedLetterId,
-  EXAMPLES_DIR,
-  letterName,
-  loadLetterFile,
-  loadLetters,
-  parseLetter,
-} from "../apps/hub/src/documents/engine/letter";
-import {
-  isNewId,
-  letterTemplate,
-  variantTemplate,
-} from "../apps/hub/src/documents/engine/scaffold";
-import {
-  applyVariant,
-  loadVariants,
-  parseVariant,
-} from "../apps/hub/src/documents/engine/variant";
+import type { Letter } from "../apps/hub/src/documents/engine/types";
 import { getPdfBrowser } from "../apps/hub/src/documents/pdf/browser";
 import { readCvStamp } from "../apps/hub/src/documents/pdf/stamp";
 import {
@@ -69,7 +55,7 @@ import {
 
 // Assembled at run time so that this file passes its own "no phone number" scan.
 const fakePhone = ["+00", "000", "00", "00", "00"].join(" ");
-const variants = loadVariants();
+const variants = loadCvVariants();
 
 after(async () => {
   await closePdfBrowser();
@@ -312,7 +298,7 @@ describe("ATS ligature & hyphenation safety", () => {
   test("ligature-heavy terms (certification, configuration, workflow, offline) extract as exact whole words with zero forbidden glyphs", async () => {
     const published = variants.find((v) => v.publish);
     assert.ok(published);
-    const resolved = localize(applyVariant(profile, published), "en");
+    const resolved = localize(resolveCv(profile, published).profile, "en");
     const synthetic = {
       ...resolved,
       experience: [
@@ -352,7 +338,7 @@ describe("ATS ligature & hyphenation safety", () => {
 
 describe("CV variants", () => {
   for (const variant of variants)
-    for (const locale of variant.languages) {
+    for (const locale of locales) {
       test(`${variant.id} ${locale.toUpperCase()} fits on one page, ATS-clean, with or without a phone number`, async () => {
         const pdf = await renderCv(variant, locale);
         assert.ok(pdf.toString("latin1").startsWith("%PDF-"), "not a PDF");
@@ -390,62 +376,121 @@ describe("CV variants", () => {
   test("exactly one variant is published, matching the website's links", () => {
     const published = variants.filter((v) => v.publish);
     assert.equal(published.length, 1);
-    assert.equal(published[0].name, PUBLISHED_CV_NAME);
-    assert.deepEqual(
-      [...published[0].languages].sort(),
-      [...locales].sort(),
-      "the published CV needs every site language",
-    );
+    assert.equal(published[0].fileName, PUBLISHED_CV_NAME);
     assert.equal(cvFileName("fr"), "Simon_Fontaine_CV_FR.pdf");
     assert.equal(cvHref("en"), "/cv/Simon_Fontaine_CV_EN.pdf");
   });
 
   test("every variant resolves against the master profile", () => {
-    for (const variant of variants) applyVariant(profile, variant);
+    for (const variant of variants)
+      assert.deepEqual(cvSpecProblems(profile, variant), [], variant.id);
   });
 
-  test("unknown ids and typos give readable errors", () => {
-    const parse = (yaml: string) =>
-      applyVariant(profile, parseVariant(`---\n${yaml}\n---\n`, "bad.md"));
+  test("broken variants give readable errors", () => {
+    const base = structuredClone(variants);
+    const broken = (patch: (v: typeof base) => void) => () => {
+      const copy = structuredClone(base);
+      patch(copy);
+      parseCvVariants(copy, "cv-variants.json");
+    };
     assert.throws(
-      () => parse("projects: [scrimflo]"),
-      /bad\.md: projects: unknown id `scrimflo`/,
+      broken((v) => {
+        v[0].headline = { fr: "seulement" } as never;
+      }),
+      /variants\[0\]\.headline\.en/,
     );
     assert.throws(
-      () => parse("overrides:\n  3d-side:\n    highlights: [nope]"),
-      /unknown bullet `nope`/,
+      broken((v) => {
+        v[1].publish = true;
+      }),
+      /exactly one variant must be published/,
     );
     assert.throws(
-      () =>
-        parse(
-          "projects: [enterprise-network]\noverrides:\n  scrimflow:\n    summary: { fr: x, en: y }",
-        ),
-      /no selected experience, project or education entry has this id/,
-    );
-    assert.throws(() => parse("projets: all"), /unknown field `projets`/);
-    assert.throws(() => parse("headline: { fr: only }"), /missing: en/);
-    assert.throws(() => parse("name: ../evil"), /may only contain letters/);
-  });
-
-  test("a selection keeps the order given", () => {
-    const resolved = applyVariant(
-      profile,
-      parseVariant(
-        "---\nprojects: [enterprise-network, scrimflow]\n---\n",
-        "x.md",
-      ),
+      broken((v) => {
+        v[1].fileName = "../evil";
+      }),
+      /variants\[1\]\.fileName: must only use letters/,
     );
     assert.deepEqual(
-      resolved.projects.map((p) => p.id),
+      cvSpecProblems(profile, {
+        sections: [
+          { id: "projects", entries: [{ id: "scrimflo" }] },
+          {
+            id: "experience",
+            entries: [{ id: "3d-side", bullets: [{ id: "nope" }] }],
+          },
+        ],
+      }),
+      [
+        "projects: unknown entry `scrimflo`",
+        "experience.3d-side: unknown bullet `nope`",
+      ],
+    );
+  });
+
+  test("a spec orders sections, entries and bullets, hides and rewords text", () => {
+    const { profile: p, sections } = resolveCv(profile, {
+      headline: { fr: "Titre", en: "Title" },
+      sections: [
+        { id: "skills", entries: [{ id: "tools" }] },
+        {
+          id: "projects",
+          entries: [
+            { id: "enterprise-network", summary: null },
+            {
+              id: "scrimflow",
+              bullets: [
+                { id: "deploy" },
+                { id: "auth", text: { fr: "Auth.", en: "Auth." } },
+                { id: "extra", text: { fr: "En plus.", en: "Extra." } },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    assert.deepEqual(sections, ["skills", "projects"]);
+    assert.deepEqual(p.headline, { fr: "Titre", en: "Title" });
+    assert.deepEqual(p.experience, []);
+    assert.deepEqual(
+      p.projects.map((x) => x.id),
       ["enterprise-network", "scrimflow"],
+    );
+    assert.equal(p.projects[0].summary, undefined);
+    assert.deepEqual(
+      p.projects[1].highlights?.map((h) => h.id),
+      ["deploy", "auth", "extra"],
+    );
+    assert.deepEqual(p.projects[1].highlights?.[1].text, {
+      fr: "Auth.",
+      en: "Auth.",
+    });
+    assert.deepEqual(
+      p.skills.map((g) => g.id),
+      ["tools"],
     );
   });
 });
 
+const letter = (patch: Partial<Letter> = {}): Letter => ({
+  name: "Simon_Fontaine_LM_Example",
+  lang: "fr",
+  company: "Exemple SA",
+  contact: "Madame Dupont",
+  address: ["Rue de la Loi 1", "1000 Bruxelles"],
+  role: "Développeur junior",
+  date: "2026-11-24",
+  subject: "Candidature au poste de développeur junior",
+  paragraphs: [
+    "Diplômé de l'EPHEC, je souhaite rejoindre votre équipe.",
+    "Mon stage chez 3D-Side m'a appris à travailler sur une application existante (voir [mon portfolio](https://www.simonfontaine.com)).",
+  ],
+  ...patch,
+});
+
 describe("cover letters", () => {
-  test("the example letter renders on one tagged page with embedded fonts, ATS safety, and clickable links", async () => {
-    const letter = loadLetterFile(path.join(EXAMPLES_DIR, "letter.example.md"));
-    const pdf = await renderLetter(letter, variants, { phone: fakePhone });
+  test("a letter renders on one tagged page with embedded fonts, ATS safety, and clickable links", async () => {
+    const pdf = await renderLetter(letter(), { phone: fakePhone });
     const info = await inspectPdf(pdf);
     assert.equal(info.pageCount, 1);
     assert.equal(info.metadata.isMarked, true);
@@ -459,30 +504,22 @@ describe("cover letters", () => {
     assert.ok(info.links.some((url) => url.startsWith(profile.website)));
   });
 
-  test("a letter pointing at an unknown CV is rejected", async () => {
-    const letter = parseLetter(
-      "---\nlang: en\ncv: nope\ncompany: X\n---\nHello.\n",
-      "l.md",
+  test("a letter shows the headline of its CV variant", async () => {
+    const cyber = variants.find((v) => v.id === "cybersecurity");
+    assert.ok(cyber?.headline);
+    const info = await inspectPdf(
+      await renderLetter(letter({ lang: "en", cv: "cybersecurity" })),
     );
-    await assert.rejects(
-      renderLetter(letter, variants),
-      /unknown CV variant `nope`/,
-    );
+    assert.ok(info.text.includes(cyber.headline.en.split(" | ")[1]));
   });
 
   test("a letter can be sent to no company in particular", async () => {
-    const letter = parseLetter("---\nlang: fr\n---\nBonjour.\n", "l.md");
-    assert.equal(letter.company, undefined);
-    assert.equal(countPdfPages(await renderLetter(letter, variants)), 1);
-  });
-
-  test("names are stable and paragraphs are split on blank lines", () => {
-    const letter = parseLetter(
-      "---\nlang: en\ncompany: X\nname: My_Letter\n---\nOne\nstill one.\n\nTwo.\n",
-      "l.md",
-    );
-    assert.equal(letter.name, "My_Letter");
-    assert.deepEqual(letter.paragraphs, ["One still one.", "Two."]);
+    const open = letter({
+      company: undefined,
+      contact: undefined,
+      address: [],
+    });
+    assert.equal(countPdfPages(await renderLetter(open)), 1);
   });
 });
 
@@ -545,7 +582,7 @@ describe("layout stress tests (synthetic fixtures)", () => {
   test("overlong CV is caught by the Studio 1-page fit check while standard CV passes", async () => {
     const published = variants.find((v) => v.publish);
     assert.ok(published);
-    const standard = localize(applyVariant(profile, published), "fr");
+    const standard = localize(resolveCv(profile, published).profile, "fr");
     const labels = getLabels("fr");
 
     // 1. Standard CV fits inside A4PreviewFrame.
@@ -603,7 +640,7 @@ describe("layout stress tests (synthetic fixtures)", () => {
   test("overlong cover letter is flagged in Studio and breaks cleanly onto page 2 with closing + signature intact", async () => {
     const published = variants.find((v) => v.publish);
     assert.ok(published);
-    const resolved = localize(applyVariant(profile, published), "fr");
+    const resolved = localize(resolveCv(profile, published).profile, "fr");
     const labels = getLabels("fr");
 
     const paragraphs = Array.from(
@@ -611,20 +648,16 @@ describe("layout stress tests (synthetic fixtures)", () => {
       (_, i) =>
         `Paragraphe synthétique numéro ${i + 1} : j'ai travaillé sur la configuration d'infrastructures Docker, la certification de services critiques et la vérification automatisée de plateformes web en TypeScript avec des tests de bout en bout fiables et reproductibles.`,
     );
-    const longLetter = parseLetter(
-      [
-        "---",
-        "lang: fr",
-        "company: Synthetic Corp S.A.",
-        "role: Ingénieur logiciel junior",
-        "date: 2026-11-25",
-        "closing: CLOSING_SENTINEL_LINE,",
-        "---",
-        "",
-        paragraphs.join("\n\n"),
-      ].join("\n"),
-      "synthetic-long-letter.md",
-    );
+    const longLetter = letter({
+      company: "Synthetic Corp S.A.",
+      contact: undefined,
+      address: [],
+      role: "Ingénieur logiciel junior",
+      date: "2026-11-25",
+      subject: undefined,
+      closing: "CLOSING_SENTINEL_LINE,",
+      paragraphs,
+    });
 
     // 1. Studio 1-page check flags overflow and has no horizontal clipping.
     const measure = await measureTemplateInBrowser(
@@ -648,7 +681,7 @@ describe("layout stress tests (synthetic fixtures)", () => {
     );
 
     // 2. Multi-page PDF keeps closing + signature together on the final page.
-    const pdf = await renderLetter(longLetter, variants);
+    const pdf = await renderLetter(longLetter);
     const info = await inspectPdf(pdf);
     assert.ok(info.pageCount >= 2, `expected 2+ pages, got ${info.pageCount}`);
     assert.deepEqual(info.forbiddenAtsChars, []);
@@ -828,56 +861,6 @@ describe("layout stress tests (synthetic fixtures)", () => {
     } finally {
       await page.close();
     }
-  });
-});
-
-describe("scaffolding (npm run doc -- new …)", () => {
-  test("a new CV variant is valid and fits on one page as created", async () => {
-    const published = variants.find((v) => v.publish);
-    assert.ok(published);
-    const variant = parseVariant(
-      variantTemplate("data-analyst", published),
-      "data-analyst.md",
-    );
-    assert.equal(variant.name, "Simon_Fontaine_CV_data-analyst");
-    assert.equal(variant.publish, false);
-    for (const locale of variant.languages)
-      assert.equal(countPdfPages(await renderCv(variant, locale)), 1);
-  });
-
-  test("a new letter is valid, dated today and named after its id", async () => {
-    const letter = parseLetter(
-      letterTemplate("2026-11-acme", new Date("2026-11-24T12:00:00Z")),
-      "2026-11-acme.md",
-    );
-    assert.equal(letter.name, "Simon_Fontaine_LM_Acme");
-    assert.equal(letter.date, "2026-11-24");
-    assert.equal(countPdfPages(await renderLetter(letter, variants)), 1);
-  });
-
-  test("letters are named YYYY-MM-company and Simon_Fontaine_LM_Company", () => {
-    const today = new Date("2026-11-24T12:00:00Z");
-    assert.equal(datedLetterId("acme", today), "2026-11-acme");
-    assert.equal(datedLetterId("2026-10-rtbf", today), "2026-10-rtbf");
-    assert.equal(
-      letterName("2026-11-acme-data-analyst"),
-      "Simon_Fontaine_LM_Acme_Data_Analyst",
-    );
-    // Your own letters (private/letters/, only on your machine) follow it too.
-    for (const letter of loadLetters()) {
-      assert.match(letter.id, /^\d{4}-\d{2}-[a-z0-9-]+$/, letter.file);
-      assert.match(
-        letter.name,
-        /^Simon_Fontaine_LM_[A-Za-z0-9_]+$/,
-        letter.file,
-      );
-    }
-  });
-
-  test("new ids are restricted to safe file names", () => {
-    assert.ok(isNewId("2026-acme"));
-    for (const bad of [undefined, "", "../x", "Acme", "-x", "a b"])
-      assert.ok(!isNewId(bad), String(bad));
   });
 });
 

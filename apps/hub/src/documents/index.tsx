@@ -1,19 +1,18 @@
 /**
- * Public API of the document generator: turn the master profile, a CV variant,
- * a cover letter, or a Forem report into tagged, deterministic, ATS-friendly
- * PDF bytes using Tailwind CSS `@media print` templates + Playwright.
+ * Server-side document rendering: master profile + CV spec, cover letter or
+ * Forem report → tagged, deterministic, ATS-friendly PDF bytes (Tailwind print
+ * templates printed by the local Chrome/Edge through Playwright).
  */
 
-import { type Locale, localize } from "@portfolio/content";
-import { profile } from "@portfolio/content/master";
-import { DocError } from "@portfolio/content/read";
-import type {
-  CvVariant,
-  Letter,
-  LocalizedProfile,
-  PrivateDetails,
-} from "./engine/types";
-import { applyVariant, findVariant, loadVariants } from "./engine/variant";
+import {
+  type CvSectionId,
+  type CvSpec,
+  type Locale,
+  localize,
+  resolveCv,
+} from "@portfolio/content";
+import { loadCvVariants, loadProfile } from "@portfolio/content/master";
+import type { Letter, LocalizedProfile, PrivateDetails } from "./engine/types";
 import {
   closePdfBrowser,
   detectPdfBrowser,
@@ -66,24 +65,31 @@ export {
 };
 
 export interface RenderDocumentOptions {
-  /** Override PDF CreationDate/ModDate (defaults to the latest modification date of inputs). */
+  /** PDF CreationDate/ModDate. Same inputs + same date = byte-identical PDF. */
   sourceDate?: Date;
 }
 
 function parseFrenchDateOrNow(formatted: string): Date {
   const m = formatted.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  if (m) {
-    return new Date(`${m[3]}-${m[2]}-${m[1]}T12:00:00Z`);
-  }
+  if (m) return new Date(`${m[3]}-${m[2]}-${m[1]}T12:00:00Z`);
   return new Date(Math.floor(Date.now() / 1000) * 1000);
 }
 
-/** Render an already-resolved localized profile into a CV PDF (used for frozen snapshots & stress tests). */
+/** Resolve a CV spec against the current master profile, for one language. */
+export function resolveCvForLocale(
+  spec: CvSpec,
+  locale: Locale,
+): { profile: LocalizedProfile; sections: CvSectionId[] } {
+  const { profile, sections } = resolveCv(loadProfile(), spec);
+  return { profile: localize(profile, locale), sections };
+}
+
+/** Render an already-resolved CV (tailored, frozen, or a test fixture). */
 export async function renderCvFromProfile(
   resolved: LocalizedProfile,
   locale: Locale,
   details?: PrivateDetails,
-  options?: RenderDocumentOptions,
+  options?: RenderDocumentOptions & { sections?: CvSectionId[] },
 ): Promise<Buffer> {
   return renderHtmlToPdf({
     element: (
@@ -92,6 +98,7 @@ export async function renderCvFromProfile(
         locale={locale}
         labels={getLabels(locale)}
         details={details}
+        sections={options?.sections}
       />
     ),
     pageCss: CV_PAGE_CSS,
@@ -109,44 +116,38 @@ export async function renderCvFromProfile(
   });
 }
 
+/** Render a CV spec (a git-tracked variant or a tailored CV). */
 export async function renderCv(
-  variant: CvVariant,
+  spec: CvSpec,
   locale: Locale,
   details?: PrivateDetails,
   options?: RenderDocumentOptions,
 ): Promise<Buffer> {
-  if (!variant.languages.includes(locale))
-    throw new DocError(variant.file, `has no ${locale.toUpperCase()} version`);
-  const resolved = localize(applyVariant(profile, variant), locale);
-  const sourceDate =
-    options?.sourceDate ??
-    computeLatestInputDate([...publicCvInputPaths(), variant.file]);
-  return renderCvFromProfile(resolved, locale, details, { sourceDate });
+  const { profile, sections } = resolveCvForLocale(spec, locale);
+  return renderCvFromProfile(profile, locale, details, {
+    sourceDate: options?.sourceDate,
+    sections,
+  });
+}
+
+/** The profile a letter header shows: its CV variant's headline, if any. */
+export function letterProfile(letter: Letter): LocalizedProfile {
+  const master = loadProfile();
+  const variant = letter.cv
+    ? loadCvVariants(master).find((v) => v.id === letter.cv)
+    : undefined;
+  const source = variant ? resolveCv(master, variant).profile : master;
+  return localize(source, letter.lang);
 }
 
 export async function renderLetter(
   letter: Letter,
-  variants: CvVariant[] = loadVariants(),
   details?: PrivateDetails,
   options?: RenderDocumentOptions,
 ): Promise<Buffer> {
-  let source = profile;
-  if (letter.cv) {
-    const variant = findVariant(variants, letter.cv);
-    if (!variant)
-      throw new DocError(
-        letter.file,
-        `cv: unknown CV variant \`${letter.cv}\` (known: ${variants.map((v) => v.id).join(", ")})`,
-      );
-    source = applyVariant(profile, variant);
-  }
-  const resolved = localize(source, letter.lang);
+  const resolved = letterProfile(letter);
   const labels = getLabels(letter.lang);
   const subject = letterSubject(letter, labels);
-  const letterDate = /^\d{4}-\d{2}-\d{2}$/.test(letter.date)
-    ? new Date(`${letter.date}T12:00:00Z`)
-    : computeLatestInputDate([letter.file]);
-
   return renderHtmlToPdf({
     element: (
       <LetterTemplate
@@ -165,7 +166,11 @@ export async function renderLetter(
       creator: resolved.name,
       producer: resolved.name,
     },
-    sourceDate: options?.sourceDate ?? letterDate,
+    sourceDate:
+      options?.sourceDate ??
+      (/^\d{4}-\d{2}-\d{2}$/.test(letter.date)
+        ? new Date(`${letter.date}T12:00:00Z`)
+        : undefined),
   });
 }
 
