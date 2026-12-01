@@ -8,7 +8,7 @@
  * Markdown is reported with the field name instead of breaking the build
  * somewhere else.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { locales } from "./i18n/config";
@@ -27,8 +27,24 @@ import type {
   SpokenLanguage,
 } from "./types";
 
-const packageDir = path.dirname(fileURLToPath(import.meta.url));
-export const CVS_DIR = path.resolve(packageDir, "..", "cvs");
+function resolveCvsDir(): string {
+  const start = path.dirname(fileURLToPath(import.meta.url));
+  const direct = path.resolve(start, "..", "cvs");
+  if (existsSync(path.join(direct, "generic.md"))) return direct;
+  for (const base of [start, process.cwd()]) {
+    let dir = path.resolve(base);
+    for (let i = 0; i < 8; i++) {
+      const candidate = path.join(dir, "packages", "content", "cvs");
+      if (existsSync(path.join(candidate, "generic.md"))) return candidate;
+      const parent = path.dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+  }
+  return direct;
+}
+
+export const CVS_DIR = resolveCvsDir();
 /** The variant that holds the profile (and is the published CV). */
 export const BASE_FILE = "generic.md";
 

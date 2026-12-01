@@ -11,13 +11,37 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { nowIso } from "../dates";
 import * as schema from "./schema";
 
-const packageDir = path.resolve(
+function findMonorepoRoot(startDir: string): string {
+  let dir = path.resolve(startDir);
+  for (let i = 0; i < 8; i++) {
+    if (existsSync(path.join(dir, "packages", "core", "drizzle"))) {
+      return dir;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  let cwd = path.resolve(process.cwd());
+  for (let i = 0; i < 6; i++) {
+    if (existsSync(path.join(cwd, "packages", "core", "drizzle"))) {
+      return cwd;
+    }
+    const parent = path.dirname(cwd);
+    if (parent === cwd) break;
+    cwd = parent;
+  }
+  return path.resolve(startDir, "..", "..", "..", "..");
+}
+
+export const CORE_REPO_ROOT = findMonorepoRoot(
   path.dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "..",
 );
-export const CORE_REPO_ROOT = path.resolve(packageDir, "..", "..");
-export const MIGRATIONS_DIR = path.join(packageDir, "drizzle");
+export const MIGRATIONS_DIR = path.join(
+  CORE_REPO_ROOT,
+  "packages",
+  "core",
+  "drizzle",
+);
 
 export type HubDrizzleDb = BetterSQLite3Database<typeof schema>;
 

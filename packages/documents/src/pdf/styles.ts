@@ -1,12 +1,37 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindPostcss from "@tailwindcss/postcss";
 import postcss from "postcss";
+import { getSourceSansVersion } from "./stamp";
+
+export { getSourceSansVersion };
 
 const require = createRequire(import.meta.url);
-const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+function resolveDocumentsSrcDir(): string {
+  const start = path.dirname(fileURLToPath(import.meta.url));
+  const direct = path.resolve(start, "..");
+  if (existsSync(path.join(direct, "templates", "cv-template.tsx"))) {
+    return direct;
+  }
+  for (const base of [start, process.cwd()]) {
+    let dir = path.resolve(base);
+    for (let i = 0; i < 8; i++) {
+      const candidate = path.join(dir, "packages", "documents", "src");
+      if (existsSync(path.join(candidate, "templates", "cv-template.tsx"))) {
+        return candidate;
+      }
+      const parent = path.dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+  }
+  return direct;
+}
+
+const srcDir = resolveDocumentsSrcDir();
 
 const LATIN_RANGE =
   "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD";
@@ -73,10 +98,4 @@ export function getDocumentTailwindCss(): Promise<string> {
       .then((result) => result.css);
   }
   return cachedTailwindCss;
-}
-
-export function getSourceSansVersion(): string {
-  const pkgPath = require.resolve("@fontsource/source-sans-3/package.json");
-  const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { version: string };
-  return pkg.version;
 }

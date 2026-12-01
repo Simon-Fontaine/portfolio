@@ -1,8 +1,19 @@
+import { createRequire } from "node:module";
 import { PDFDocument } from "pdf-lib";
 import type { ReactElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { getPdfBrowser } from "./browser";
 import { getDocumentFontsCss, getDocumentTailwindCss } from "./styles";
+
+const require = createRequire(import.meta.url);
+
+function renderElementToStaticMarkup(element: ReactElement): string {
+  // Loaded dynamically so Next.js RSC static analysis does not reject server-only PDF helpers.
+  const modId = "react-dom/server";
+  const serverDom = require(modId) as {
+    renderToStaticMarkup: (el: ReactElement) => string;
+  };
+  return serverDom.renderToStaticMarkup(element);
+}
 
 export interface PdfMetadata {
   title: string;
@@ -58,7 +69,7 @@ export async function buildPrintHtml(
 ): Promise<string> {
   const [tailwindCss, bodyMarkup] = await Promise.all([
     getDocumentTailwindCss(),
-    Promise.resolve(renderToStaticMarkup(element)),
+    Promise.resolve(renderElementToStaticMarkup(element)),
   ]);
   const fontsCss = getDocumentFontsCss();
 

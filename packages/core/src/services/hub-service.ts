@@ -862,6 +862,243 @@ export function softDeleteDocument(ctx: HubContext, id: number) {
   );
 }
 
+export function getDocumentById(ctx: HubContext, id: number) {
+  return (
+    ctx.db
+      .select()
+      .from(documents)
+      .where(and(eq(documents.id, id), isNull(documents.deletedAt)))
+      .get() ?? null
+  );
+}
+
+export function listDocuments(ctx: HubContext) {
+  const appMap = new Map(
+    listApplications(ctx, { includeArchived: true }).map((a) => [a.id, a]),
+  );
+  return ctx.db
+    .select()
+    .from(documents)
+    .where(isNull(documents.deletedAt))
+    .orderBy(desc(documents.updatedAt), desc(documents.id))
+    .all()
+    .map((doc) => {
+      const app = doc.applicationId ? appMap.get(doc.applicationId) : undefined;
+      return {
+        ...doc,
+        companyName: app?.companyName ?? null,
+        applicationPosition: app?.position ?? null,
+      };
+    });
+}
+
+export function getSentAttachmentById(ctx: HubContext, id: number) {
+  return (
+    ctx.db
+      .select()
+      .from(sentAttachments)
+      .where(eq(sentAttachments.id, id))
+      .get() ?? null
+  );
+}
+
+export function getEvidenceById(ctx: HubContext, id: number) {
+  return (
+    ctx.db
+      .select()
+      .from(evidence)
+      .where(and(eq(evidence.id, id), isNull(evidence.deletedAt)))
+      .get() ?? null
+  );
+}
+
+export interface ConfirmEmailImportInput {
+  applicationId: number;
+  emailFilename: string;
+  emailMimeType: string;
+  emailBuffer: Buffer;
+  attachEmailAsEvidence: boolean;
+  emailSubject: string | null;
+  emailDate: string | null;
+  emailFrom: string | null;
+  attachmentsToPromote: {
+    filename: string;
+    kind: "cv" | "letter" | "internship_eval" | "other";
+    buffer: Buffer;
+  }[];
+  populateLetterBody?: string | null;
+}
+
+/**
+ * Confirm an email inbox import into an application:
+ * - Optionally saves the original `.eml`/`.msg` file as evidence.
+ * - Promotes each chosen attachment as an authentic `provenance: "original"`
+ *   `sent_attachments` record (and for `cv`/`letter`, also adds a locked original
+ *   `documents` version without altering any earlier reconstructed versions).
+ * - Optionally saves the email plain text body into a linked cover letter document.
+ */
+export function confirmEmailImport(
+  ctx: HubContext,
+  input: ConfirmEmailImportInput,
+) {
+  const app = ctx.db
+    .select()
+    .from(applications)
+    .where(eq(applications.id, input.applicationId))
+    .get();
+  if (!app) throw new Error(`Application ${input.applicationId} not found`);
+
+  const now = nowIso();
+  const sentDay = input.emailDate ?? app.date ?? todayBrussels();
+  const sourceLabel = [
+    "Email",
+    input.emailDate ? `(${input.emailDate})` : null,
+    input.emailSubject ? `— ${input.emailSubject}` : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  let createdEvidence: typeof evidence.$inferSelect | null = null;
+  if (input.attachEmailAsEvidence) {
+    createdEvidence = addEvidence(
+      ctx,
+      {
+        applicationId: app.id,
+        label: input.emailSubject?.trim() || input.emailFilename,
+        originalFilename: input.emailFilename,
+        mimeType: input.emailMimeType || "message/rfc822",
+      },
+      input.emailBuffer,
+    );
+  }
+
+  const promotedAttachments: (typeof sentAttachments.$inferSelect)[] = [];
+  for (const att of input.attachmentsToPromote) {
+    const stored = storeBinaryFile(
+      ctx.dataDir,
+      "sent",
+      att.filename,
+      att.buffer,
+    );
+    let docId: number | null = null;
+    if (att.kind === "cv" || att.kind === "letter") {
+      const existingVersions = ctx.db
+        .select({ version: documents.version })
+        .from(documents)
+        .where(
+          and(
+            eq(documents.applicationId, app.id),
+            eq(documents.kind, att.kind),
+          ),
+        )
+        .all();
+      const nextVersion =
+        existingVersions.reduce((max, r) => Math.max(max, r.version), 0) + 1;
+
+      const createdDoc = ctx.db
+        .insert(documents)
+        .values({
+          applicationId: app.id,
+          kind: att.kind,
+          version: nextVersion,
+          lang: app.language === "en" ? "en" : "fr",
+          title: att.filename,
+          slug: null,
+          contentJson: JSON.stringify({
+            importedFromEmail: true,
+            filename: att.filename,
+            subject: input.emailSubject,
+            date: sentDay,
+          }),
+          locked: true,
+          provenance: "original",
+          provenanceSource: sourceLabel,
+          provenanceNote: `Imported from ${input.emailFilename}`,
+          sentAt: sentDay,
+          pdfRelPath: stored.relPath,
+          pdfSha256: stored.sha256,
+          pdfSizeBytes: stored.sizeBytes,
+          originalFileMtime: now,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning()
+        .get();
+      docId = createdDoc.id;
+    }
+
+    const insertedAtt = ctx.db
+      .insert(sentAttachments)
+      .values({
+        applicationId: app.id,
+        documentId: docId,
+        label: att.filename,
+        kind: att.kind,
+        fileRelPath: stored.relPath,
+        fileSha256: stored.sha256,
+        sizeBytes: stored.sizeBytes,
+        originalFileMtime: now,
+        provenance: "original",
+        provenanceSource: sourceLabel,
+        provenanceNote: `Imported from ${input.emailFilename}`,
+        sentAt: sentDay,
+        createdAt: now,
+      })
+      .returning()
+      .get();
+    promotedAttachments.push(insertedAtt);
+  }
+
+  let createdLetterDoc: typeof documents.$inferSelect | null = null;
+  const trimmedBody = input.populateLetterBody?.trim();
+  if (trimmedBody) {
+    const paragraphs = trimmedBody
+      .split(/\n{2,}/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const existingLetters = ctx.db
+      .select({ version: documents.version })
+      .from(documents)
+      .where(
+        and(eq(documents.applicationId, app.id), eq(documents.kind, "letter")),
+      )
+      .all();
+    const nextVersion =
+      existingLetters.reduce((max, r) => Math.max(max, r.version), 0) + 1;
+    createdLetterDoc = ctx.db
+      .insert(documents)
+      .values({
+        applicationId: app.id,
+        kind: "letter",
+        version: nextVersion,
+        lang: app.language === "en" ? "en" : "fr",
+        title: input.emailSubject?.trim() || `Message (${sentDay})`,
+        slug: null,
+        contentJson: JSON.stringify({
+          subject: input.emailSubject ?? undefined,
+          date: sentDay,
+          paragraphs: paragraphs.length > 0 ? paragraphs : [trimmedBody],
+        }),
+        locked: true,
+        provenance: "original",
+        provenanceSource: sourceLabel,
+        provenanceNote: `Extracted email text body from ${input.emailFilename}`,
+        sentAt: sentDay,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning()
+      .get();
+  }
+
+  syncApplicationSearch(ctx, app.id);
+  return {
+    evidence: createdEvidence,
+    promotedAttachments,
+    letterDocument: createdLetterDoc,
+  };
+}
+
 export function restoreDocument(ctx: HubContext, id: number) {
   return (
     ctx.db

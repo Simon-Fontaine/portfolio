@@ -18,6 +18,15 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   agentRules: false,
+  serverExternalPackages: [
+    "better-sqlite3",
+    "playwright-core",
+    "pdfjs-dist",
+    "postcss",
+    "@tailwindcss/postcss",
+    "@tailwindcss/oxide",
+    "lightningcss",
+  ],
   transpilePackages: [
     "@portfolio/content",
     "@portfolio/ui",

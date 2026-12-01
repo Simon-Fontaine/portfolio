@@ -7,17 +7,37 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CV_PUBLIC_DIR, cvFileName, locales } from "@portfolio/content";
-import { getSourceSansVersion } from "./styles";
 
-const packageDir = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "..",
-);
-export const REPO_ROOT = path.resolve(packageDir, "..", "..");
+const require = createRequire(import.meta.url);
+
+function findRepoRoot(): string {
+  const start = path.dirname(fileURLToPath(import.meta.url));
+  for (const base of [start, process.cwd()]) {
+    let dir = path.resolve(base);
+    for (let i = 0; i < 8; i++) {
+      if (existsSync(path.join(dir, "packages", "documents", "package.json"))) {
+        return dir;
+      }
+      const parent = path.dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+  }
+  return path.resolve(start, "..", "..", "..", "..");
+}
+
+export function getSourceSansVersion(): string {
+  const pkgPath = require.resolve("@fontsource/source-sans-3/package.json");
+  const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { version: string };
+  return pkg.version;
+}
+
+export const REPO_ROOT = findRepoRoot();
+const packageDir = path.join(REPO_ROOT, "packages", "documents");
 export const PUBLIC_CV_DIR = path.join(
   REPO_ROOT,
   "apps",
