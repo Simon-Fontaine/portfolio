@@ -1,14 +1,14 @@
 import { formatPeriod, formatPlace, type Locale } from "@portfolio/content";
 import type { ReactNode } from "react";
 import type { LocalizedProfile, PrivateDetails } from "../engine/types";
-import type { Labels } from "../render/labels";
 import { DocumentHeader } from "./document-header";
+import type { Labels } from "./labels";
 
 /** Page CSS rules paired with `CvTemplate` for deterministic A4 printing. */
 export const CV_PAGE_CSS = `
 @page {
   size: A4 portrait;
-  margin: 26pt 35pt 16pt 35pt;
+  margin: 28pt 36pt 18pt 36pt;
 }
 .print-document h1,
 .print-document h2,
@@ -29,7 +29,7 @@ function CvSection({
 }) {
   return (
     <section className="mt-[8pt]">
-      <h2 className="mt-0 mb-[4.5pt] break-after-avoid border-b-[0.8pt] border-doc-ink pb-[1.5pt] font-document text-[9.8pt] leading-[1.2] font-bold tracking-[0.5pt] text-doc-ink uppercase">
+      <h2 className="mt-0 mb-[4.5pt] break-after-avoid border-b-[0.8pt] border-doc-ink pb-[1.5pt] font-document text-[9.8pt] font-bold tracking-[0.5pt] text-doc-ink uppercase">
         {title}
       </h2>
       {children}
@@ -155,7 +155,7 @@ export function CvTemplate({
   return (
     <div
       lang={locale}
-      className="bg-white font-document text-[9.15pt] leading-[1.25] text-doc-ink [font-feature-settings:'liga'_0,'clig'_0,'dlig'_0] [font-variant-ligatures:none]"
+      className="bg-white font-document text-[9.2pt] leading-[1.26] text-doc-ink [font-feature-settings:'liga'_0,'clig'_0,'dlig'_0] [font-variant-ligatures:none] [hyphens:manual]"
     >
       <DocumentHeader profile={p} labels={labels} details={details} />
 

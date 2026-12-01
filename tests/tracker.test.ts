@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { inflateRawSync } from "node:zlib";
+import { closePdfBrowser } from "@portfolio/documents";
 import {
   daysBetween,
   formatDate,
@@ -37,6 +38,10 @@ import {
 import { buildReport } from "../tracker/report";
 import { createTracker, isAllowed } from "../tracker/server";
 import { Store } from "../tracker/store";
+
+after(async () => {
+  await closePdfBrowser();
+});
 
 const app = (
   fields: Partial<Application> & Pick<Application, "id" | "company">,

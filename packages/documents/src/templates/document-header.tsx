@@ -1,6 +1,6 @@
 import { displayUrl, formatPlace } from "@portfolio/content";
 import type { LocalizedProfile, PrivateDetails } from "../engine/types";
-import type { Labels } from "../render/labels";
+import type { Labels } from "./labels";
 
 type ContactItem = { label: string; url?: string };
 
@@ -45,13 +45,11 @@ export function DocumentHeader({
       <h1 className="m-0 font-document text-[21pt] leading-[1.1] font-bold tracking-normal text-doc-ink">
         {p.name}
       </h1>
-      <p className="mt-[2pt] mb-0 text-[11pt] leading-[1.26] text-doc-muted">
-        {p.headline}
-      </p>
+      <p className="mt-[2pt] mb-0 text-[11pt] text-doc-muted">{p.headline}</p>
       {contactLines.map((line, row) => (
         <p
           key={line[0].label}
-          className={`mb-0 flex flex-wrap items-baseline text-[9pt] leading-[1.26] text-doc-ink ${
+          className={`mb-0 flex flex-wrap items-baseline text-[9pt] text-doc-ink ${
             row === 0 ? "mt-[6pt]" : "mt-[1pt]"
           }`}
         >

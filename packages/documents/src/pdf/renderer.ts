@@ -18,11 +18,16 @@ export interface RenderPdfOptions {
   element: ReactElement;
   pageCss: string;
   metadata: PdfMetadata;
-  /** Fixed timestamp used for CreationDate/ModDate to ensure byte-identical PDFs. */
-  deterministicDate?: Date;
+  /**
+   * Realistic timestamp (e.g. latest modification date of the document's inputs)
+   * written to PDF CreationDate/ModDate so identical inputs produce byte-identical output.
+   */
+  sourceDate?: Date;
 }
 
-const FIXED_EPOCH = new Date("2026-01-01T00:00:00Z");
+function defaultSourceDate(): Date {
+  return new Date(Math.floor(Date.now() / 1000) * 1000);
+}
 
 function escapeHtml(text: string) {
   return text
@@ -31,6 +36,16 @@ function escapeHtml(text: string) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 }
+
+const ATS_BASE_CSS = `
+.print-document,
+.print-document * {
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
+  hyphens: manual;
+  -webkit-hyphens: manual;
+}
+`;
 
 /**
  * Assemble a complete, zero-network HTML document with self-hosted fonts,
@@ -55,7 +70,7 @@ export async function buildPrintHtml(
     `<title>${escapeHtml(metadata.title)}</title>`,
     `<meta name="author" content="${escapeHtml(metadata.author)}">`,
     `<meta name="description" content="${escapeHtml(metadata.subject)}">`,
-    `<style>${fontsCss}\n${tailwindCss}\n${pageCss}</style>`,
+    `<style>${fontsCss}\n${tailwindCss}\n${ATS_BASE_CSS}\n${pageCss}</style>`,
     "</head>",
     '<body class="print-document m-0 bg-white text-doc-ink">',
     bodyMarkup,
@@ -72,7 +87,7 @@ export async function buildPrintHtml(
 export async function normalizePdf(
   rawPdf: Buffer,
   metadata: PdfMetadata,
-  fixedDate: Date = FIXED_EPOCH,
+  sourceDate: Date = defaultSourceDate(),
 ): Promise<Buffer> {
   const doc = await PDFDocument.load(rawPdf, { updateMetadata: false });
   doc.setTitle(metadata.title, { showInWindowTitleBar: true });
@@ -84,8 +99,8 @@ export async function normalizePdf(
   doc.setLanguage(metadata.language);
   doc.setCreator(metadata.creator ?? metadata.author);
   doc.setProducer(metadata.producer ?? metadata.author);
-  doc.setCreationDate(fixedDate);
-  doc.setModificationDate(fixedDate);
+  doc.setCreationDate(sourceDate);
+  doc.setModificationDate(sourceDate);
   const bytes = await doc.save({ useObjectStreams: false });
   return Buffer.from(bytes);
 }
@@ -98,7 +113,7 @@ export async function renderHtmlToPdf({
   element,
   pageCss,
   metadata,
-  deterministicDate = FIXED_EPOCH,
+  sourceDate = defaultSourceDate(),
 }: RenderPdfOptions): Promise<Buffer> {
   const html = await buildPrintHtml(element, pageCss, metadata);
   const browser = await getPdfBrowser();
@@ -137,7 +152,7 @@ export async function renderHtmlToPdf({
       tagged: true,
       outline: true,
     });
-    return await normalizePdf(Buffer.from(raw), metadata, deterministicDate);
+    return await normalizePdf(Buffer.from(raw), metadata, sourceDate);
   } finally {
     await context.close();
   }

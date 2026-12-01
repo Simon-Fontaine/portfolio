@@ -1,4 +1,4 @@
-/** Text printed on CVs and letters (the website has its own, in `src/content/ui.ts`). */
+/** Text printed on CVs and cover letters (the website has its own dictionary). */
 import { type Locale, localize } from "@portfolio/content";
 
 const labels = {

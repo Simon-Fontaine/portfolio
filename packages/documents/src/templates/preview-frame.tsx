@@ -8,16 +8,16 @@ export type A4Preset = "cv" | "letter";
  * Printable content area height on A4 (297mm ≈ 841.89pt) minus `@page` top & bottom margins.
  * 1pt = 96/72 px = 4/3 px.
  */
-const A4_HEIGHT_PT = 841.89;
-const PRESET_PADDING: Record<
+export const A4_HEIGHT_PT = 841.89;
+export const PRESET_PADDING: Record<
   A4Preset,
   { topPt: number; bottomPt: number; xPt: number; className: string }
 > = {
   cv: {
-    topPt: 26,
-    bottomPt: 16,
-    xPt: 35,
-    className: "px-[35pt] pt-[26pt] pb-[16pt]",
+    topPt: 28,
+    bottomPt: 18,
+    xPt: 36,
+    className: "px-[36pt] pt-[28pt] pb-[18pt]",
   },
   letter: {
     topPt: 36,
@@ -31,6 +31,28 @@ export interface PageFitState {
   fitsOnePage: boolean;
   usedRatio: number;
   overflowPx: number;
+  maxContentPx: number;
+  contentHeightPx: number;
+}
+
+export function maxPrintableHeightPx(preset: A4Preset): number {
+  const pad = PRESET_PADDING[preset];
+  return ((A4_HEIGHT_PT - pad.topPt - pad.bottomPt) * 96) / 72;
+}
+
+export function computePageFit(
+  contentHeightPx: number,
+  preset: A4Preset,
+): PageFitState {
+  const maxContentPx = maxPrintableHeightPx(preset);
+  const overflowPx = Math.max(0, Math.ceil(contentHeightPx - maxContentPx));
+  return {
+    fitsOnePage: overflowPx <= 1,
+    usedRatio: contentHeightPx / maxContentPx,
+    overflowPx,
+    maxContentPx,
+    contentHeightPx,
+  };
 }
 
 /**
@@ -50,26 +72,15 @@ export function A4PreviewFrame({
   children: ReactNode;
 }) {
   const contentRef = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState<PageFitState>({
-    fitsOnePage: true,
-    usedRatio: 0,
-    overflowPx: 0,
-  });
+  const [fit, setFit] = useState<PageFitState>(() => computePageFit(0, preset));
 
   const pad = PRESET_PADDING[preset];
-  const maxContentPx = ((A4_HEIGHT_PT - pad.topPt - pad.bottomPt) * 96) / 72;
 
   useEffect(() => {
     const el = contentRef.current;
     if (!el) return;
     const measure = () => {
-      const height = el.scrollHeight;
-      const overflowPx = Math.max(0, Math.ceil(height - maxContentPx));
-      const next: PageFitState = {
-        fitsOnePage: overflowPx <= 1,
-        usedRatio: height / maxContentPx,
-        overflowPx,
-      };
+      const next = computePageFit(el.scrollHeight, preset);
       setFit(next);
       onFitChange?.(next);
     };
@@ -78,7 +89,7 @@ export function A4PreviewFrame({
     void document.fonts?.ready.then(measure);
     measure();
     return () => observer.disconnect();
-  }, [maxContentPx, onFitChange]);
+  }, [preset, onFitChange]);
 
   return (
     <div className="relative overflow-auto">

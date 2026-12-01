@@ -1,7 +1,8 @@
 {
-  "inputHash": "2130406b280395b255d818382e50cbe5c4db3f2e768ec69f065fbea39252d9c1",
+  "inputHash": "7826ec781ea832a9254bb678aca4f3b68bc2d21b8e58b930ba46af4a7863a4af",
+  "sourceDate": "2026-12-01T13:03:56.000Z",
   "files": {
-    "Simon_Fontaine_CV_FR.pdf": "c125df60f15b7f2b8f7eea7e830c5f0a23279b27bd41b06666ae4e3678153c12",
-    "Simon_Fontaine_CV_EN.pdf": "f894aa600587ae1cdc5525db72862aea97b0fd6ec401dec8042c3ee3ab5bf416"
+    "Simon_Fontaine_CV_FR.pdf": "f6f6ef72f3d4f0567bd5a6b000b7f3f472c597db1f3cf9b0965735fc716c640e",
+    "Simon_Fontaine_CV_EN.pdf": "7fe54a6e443b6e9e3a10f52e379a8c1f8e87a23b795c6c4e9bc5f41376bdea36"
   }
 }

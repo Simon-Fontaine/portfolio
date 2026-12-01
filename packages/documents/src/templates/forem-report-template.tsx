@@ -97,7 +97,7 @@ export function ForemReportTemplate({ report }: { report: ForemReportData }) {
   return (
     <div
       lang="fr"
-      className="bg-white font-document text-[8.5pt] leading-[1.3] text-doc-ink [font-feature-settings:'liga'_0,'clig'_0,'dlig'_0] [font-variant-ligatures:none]"
+      className="bg-white font-document text-[8.5pt] leading-normal text-doc-ink [font-feature-settings:'liga'_0,'clig'_0,'dlig'_0] [font-variant-ligatures:none] [hyphens:manual]"
     >
       <header>
         <h1 className="m-0 mb-[4pt] font-document text-[15pt] leading-[1.2] font-bold tracking-normal text-doc-ink">

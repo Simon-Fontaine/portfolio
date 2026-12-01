@@ -6,7 +6,7 @@ if [ -z "$STAGED" ]; then
   exit 0
 fi
 
-NEEDS_CV=$(printf '%s\n' "$STAGED" | grep -E '^(packages/content/cvs/generic\.md|packages/content/src/|packages/documents/src/(templates|pdf|engine)/|packages/documents/src/render/labels\.ts|packages/ui/src/theme\.css|package-lock\.json)' || true)
+NEEDS_CV=$(printf '%s\n' "$STAGED" | grep -E '^(packages/content/cvs/generic\.md|packages/content/src/|packages/documents/src/(templates|pdf|engine)/|packages/ui/src/theme\.css|package-lock\.json)' || true)
 
 if [ -z "$NEEDS_CV" ]; then
   exit 0

@@ -38,6 +38,7 @@ import {
   isPublicCvUpToDate,
   PUBLIC_CV_DIR,
   REPO_ROOT,
+  resolvePublicCvSourceDate,
   sha256,
   writeCvStamp,
 } from "./pdf/stamp";
@@ -73,9 +74,10 @@ async function buildCv(
   locale: Locale,
   dir: string,
   details: PrivateDetails,
+  sourceDate?: Date,
 ) {
   const started = performance.now();
-  const pdf = await renderCv(variant, locale, details);
+  const pdf = await renderCv(variant, locale, details, { sourceDate });
   return save(
     path.join(dir, `${variant.name}_${locale.toUpperCase()}.pdf`),
     pdf,
@@ -169,15 +171,26 @@ async function main() {
         break;
       }
 
-      // Public: never any private details.
+      // Public: never any private details; realistic CreationDate/ModDate from inputs.
+      const sourceDate = resolvePublicCvSourceDate(status.inputHash);
       const files: Record<string, string> = {};
       for (const locale of locales) {
-        const pdf = await buildCv(published, locale, PUBLIC_CV_DIR, {});
+        const pdf = await buildCv(
+          published,
+          locale,
+          PUBLIC_CV_DIR,
+          {},
+          sourceDate,
+        );
         files[cvFileName(locale)] = sha256(pdf);
       }
-      writeCvStamp({ inputHash: status.inputHash, files });
+      writeCvStamp({
+        inputHash: status.inputHash,
+        sourceDate: sourceDate.toISOString(),
+        files,
+      });
       console.log(
-        `Published CVs generated (no private details; stamp ${status.inputHash.slice(0, 12)}).`,
+        `Published CVs generated (no private details; stamp ${status.inputHash.slice(0, 12)}, date ${sourceDate.toISOString()}).`,
       );
       break;
     }

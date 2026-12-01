@@ -12,14 +12,11 @@
     "./engine/scaffold": "./src/engine/scaffold.ts",
     "./pdf/browser": "./src/pdf/browser.ts",
     "./pdf/inspect": "./src/pdf/inspect.ts",
-    "./pdf/stamp": "./src/pdf/stamp.ts",
-    "./render/labels": "./src/render/labels.ts",
-    "./render/theme": "./src/render/theme.ts"
+    "./pdf/stamp": "./src/pdf/stamp.ts"
   },
   "dependencies": {
     "@portfolio/content": "*",
     "@portfolio/ui": "*",
-    "@react-pdf/renderer": "^4.9.0",
     "pdf-lib": "^1.17.1"
   },
   "peerDependencies": {

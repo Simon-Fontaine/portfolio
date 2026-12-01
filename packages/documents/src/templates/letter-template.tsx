@@ -1,8 +1,8 @@
 import type { Locale } from "@portfolio/content";
 import type { Letter, LocalizedProfile, PrivateDetails } from "../engine/types";
-import type { Labels } from "../render/labels";
 import { DocumentHeader } from "./document-header";
 import { InlineMarkdown } from "./inline-markdown";
+import type { Labels } from "./labels";
 
 /** Page CSS rules paired with `LetterTemplate` for deterministic A4 printing. */
 export const LETTER_PAGE_CSS = `
@@ -16,6 +16,8 @@ export const LETTER_PAGE_CSS = `
 .print-document p,
 .print-document li {
   text-wrap: normal;
+  orphans: 2;
+  widows: 2;
 }
 `;
 
@@ -60,7 +62,7 @@ export function LetterTemplate({
   return (
     <div
       lang={lang}
-      className="bg-white font-document text-[10.4pt] leading-[1.38] text-doc-ink [font-feature-settings:'liga'_0,'clig'_0,'dlig'_0] [font-variant-ligatures:none]"
+      className="bg-white font-document text-[10.4pt] leading-[1.38] text-doc-ink [font-feature-settings:'liga'_0,'clig'_0,'dlig'_0] [font-variant-ligatures:none] [hyphens:manual]"
     >
       <DocumentHeader profile={p} labels={labels} details={details} />
 
@@ -79,26 +81,32 @@ export function LetterTemplate({
         </p>
       </div>
 
-      <p className="mt-[22pt] mb-0 font-bold">
+      <p className="mt-[22pt] mb-0 break-after-avoid font-bold">
         {labels.letter.subject}
         {labels.colon}
         {subject}
       </p>
 
-      <p className="mt-[18pt] mb-0">
+      <p className="mt-[18pt] mb-0 break-after-avoid">
         {letter.greeting ?? labels.letter.greeting}
       </p>
 
-      {letter.paragraphs.map((paragraph) => (
-        <p key={paragraph} className="mt-[9pt] mb-0">
+      {letter.paragraphs.map((paragraph, index) => (
+        <p
+          // biome-ignore lint/suspicious/noArrayIndexKey: ordered letter paragraphs
+          key={`${index}-${paragraph.slice(0, 24)}`}
+          className="mt-[9pt] mb-0"
+        >
           <InlineMarkdown text={paragraph} />
         </p>
       ))}
 
-      <p className="mt-[14pt] mb-0">
-        {letter.closing ?? labels.letter.closing}
-      </p>
-      <p className="mt-[22pt] mb-0 font-bold">{p.name}</p>
+      <div className="break-inside-avoid">
+        <p className="mt-[14pt] mb-0">
+          {letter.closing ?? labels.letter.closing}
+        </p>
+        <p className="mt-[22pt] mb-0 font-bold">{p.name}</p>
+      </div>
     </div>
   );
 }

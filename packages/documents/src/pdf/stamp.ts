@@ -1,5 +1,12 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CV_PUBLIC_DIR, cvFileName, locales } from "@portfolio/content";
@@ -22,6 +29,8 @@ export const CV_STAMP_FILE = path.join(packageDir, "cv-stamp.json");
 
 export interface CvStamp {
   inputHash: string;
+  /** Latest modification timestamp (UTC ISO-8601, whole seconds) of the CV inputs. */
+  sourceDate: string;
   files: Record<string, string>;
 }
 
@@ -39,7 +48,7 @@ function collectFiles(target: string): string[] {
 
 /**
  * Files whose contents affect the published public CVs.
- * Also used by `.githooks/pre-commit` to skip regeneration on unrelated commits.
+ * Also mirrored by `.githooks/pre-commit` to skip regeneration on unrelated commits.
  */
 export function publicCvInputPaths(): string[] {
   return [
@@ -54,13 +63,81 @@ export function publicCvInputPaths(): string[] {
     ...collectFiles(
       path.join(REPO_ROOT, "packages", "documents", "src", "engine"),
     ),
-    path.join(REPO_ROOT, "packages", "documents", "src", "render", "labels.ts"),
     path.join(REPO_ROOT, "packages", "ui", "src", "theme.css"),
   ].sort();
 }
 
 export function sha256(buf: Buffer | string): string {
   return createHash("sha256").update(buf).digest("hex");
+}
+
+function floorToSeconds(ms: number): Date {
+  return new Date(Math.floor(ms / 1000) * 1000);
+}
+
+/**
+ * Compute a realistic, deterministic latest-modification date across a set of
+ * input files: uses the latest Git commit timestamp of those files, overridden
+ * by file `mtime` for any locally modified/untracked file (floored to whole seconds).
+ */
+export function computeLatestInputDate(files: string[]): Date {
+  const existing = files.filter((file) => existsSync(file));
+  if (existing.length === 0) return floorToSeconds(Date.now());
+
+  const relFiles = existing.map((file) =>
+    path.relative(REPO_ROOT, file).replace(/\\/g, "/"),
+  );
+
+  let latestMs = 0;
+  try {
+    const gitTime = execFileSync(
+      "git",
+      ["log", "-1", "--format=%cI", "--", ...relFiles],
+      { cwd: REPO_ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+    ).trim();
+    if (gitTime) {
+      const parsed = Date.parse(gitTime);
+      if (!Number.isNaN(parsed)) latestMs = Math.max(latestMs, parsed);
+    }
+
+    const statusOut = execFileSync(
+      "git",
+      ["status", "--porcelain", "--", ...relFiles],
+      { cwd: REPO_ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+    );
+    for (const line of statusOut.split(/\r?\n/)) {
+      if (line.length < 4) continue;
+      const rel = line.slice(3).trim().replace(/^"|"$/g, "");
+      const full = path.join(REPO_ROOT, rel);
+      if (existsSync(full)) {
+        latestMs = Math.max(latestMs, statSync(full).mtimeMs);
+      }
+    }
+  } catch {
+    // Outside git or git unavailable: fall back to filesystem mtimes below.
+  }
+
+  if (latestMs === 0) {
+    for (const file of existing) {
+      latestMs = Math.max(latestMs, statSync(file).mtimeMs);
+    }
+  }
+
+  return floorToSeconds(latestMs);
+}
+
+/**
+ * Resolve the realistic `CreationDate` / `ModDate` for public CVs.
+ * When the input hash matches the committed stamp file, reuse the recorded
+ * `sourceDate` so forced rebuilds remain byte-identical across machines/CI.
+ */
+export function resolvePublicCvSourceDate(inputHash: string): Date {
+  const existing = readCvStamp();
+  if (existing && existing.inputHash === inputHash && existing.sourceDate) {
+    const parsed = Date.parse(existing.sourceDate);
+    if (!Number.isNaN(parsed)) return new Date(parsed);
+  }
+  return computeLatestInputDate(publicCvInputPaths());
 }
 
 /** Deterministic SHA-256 hash over every input that affects the public CVs. */
@@ -100,6 +177,13 @@ export function isPublicCvUpToDate(): {
   const stamp = readCvStamp();
   if (!stamp) {
     return { upToDate: false, reason: "cv-stamp.json is missing", inputHash };
+  }
+  if (!stamp.sourceDate || Number.isNaN(Date.parse(stamp.sourceDate))) {
+    return {
+      upToDate: false,
+      reason: "cv-stamp.json is missing a valid sourceDate",
+      inputHash,
+    };
   }
   if (stamp.inputHash !== inputHash) {
     return {
