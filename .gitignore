@@ -1,19 +1,18 @@
 # Dependencies
 /node_modules
 
-# Next.js
-/.next/
+# Next.js (the portfolio at the root, the hub in hub/)
+.next/
 /out/
 next-env.d.ts
 *.tsbuildinfo
 
-# Generated CVs (rebuilt by `npm run cv` and on every build)
-/public/cv/
-
-# Local files
+# Local files. The hub keeps its data outside the repository
+# (Documents/Carnet); /private is the old hub's data, kept for reference.
 /private
 .env*
 .vercel
+.claude/
 .DS_Store
 *.pem
 npm-debug.log*

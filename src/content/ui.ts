@@ -1,7 +1,6 @@
 /**
- * Interface text for the website (labels, headings, legal pages). The CV and
- * cover-letter labels live in `documents/render/labels.ts`.
- * Career content lives in `cvs/generic.md`.
+ * Interface text for the website (labels, headings, legal pages).
+ * Career content lives in `profile.json`.
  *
  * Same convention: `{ fr: "…", en: "…" }`. Values can be functions when
  * they need variables (e.g. a year or a project name).

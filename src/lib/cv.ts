@@ -1,13 +1,11 @@
 /**
  * What the website knows about the published CV: only where the PDF lives.
- * The generator (`documents/`) writes it; nothing here imports the generator.
- *
- * `PUBLISHED_CV_NAME` must match the `name` of the variant in `src/content/cvs/`
- * that has `publish: true` (a test checks this).
+ * The private hub (`hub/`) writes these files, without the phone number, and
+ * they are committed. Nothing here imports the hub.
  */
 import type { Locale } from "../i18n/config";
 
-/** Folder (inside `public/`) where `npm run cv` writes the published CVs. */
+/** Folder (inside `public/`) that holds the published CVs. */
 export const CV_PUBLIC_DIR = "cv";
 
 /** Base file name of the published CV (the language suffix is added). */
