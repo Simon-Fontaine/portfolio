@@ -28,21 +28,8 @@ jobs:
       - name: Lint, type-check, unit, security, and CWD-independent hub PDF tests
         run: npm run check
       - run: npm audit --audit-level=moderate
-      - name: Upload built apps/web and apps/hub for visual & E2E tests
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-builds
-          include-hidden-files: true
-          path: |
-            apps/web/.next
-            !apps/web/.next/cache
-            apps/web/public/cv
-            apps/hub/.next
-            !apps/hub/.next/cache
-          if-no-files-found: error
 
   visual-and-e2e:
-    needs: verify
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.59.1-noble
@@ -50,10 +37,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: npm ci
-      - uses: actions/download-artifact@v4
-        with:
-          name: app-builds
-          path: .
+      - name: Build public portfolio (apps/web)
+        run: npm run build
+      - name: Build local job-hunting hub (apps/hub)
+        run: npm -w @portfolio/hub run build
       - name: Visual regression and axe accessibility checks (Linux)
         run: npm run test:visual
       - name: Hub Playwright E2E full-lifecycle suite (Linux)
