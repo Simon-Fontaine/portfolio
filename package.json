@@ -12,6 +12,7 @@
     "dev": "node scripts/setup-hooks.mjs && npm run cv && node scripts/dev.mjs",
     "web": "node scripts/setup-hooks.mjs && npm run cv && npm -w @portfolio/web run dev",
     "hub": "node scripts/setup-hooks.mjs && npm -w @portfolio/hub run dev",
+    "hub:db": "tsx apps/hub/scripts/db.ts",
     "build": "npm -w @portfolio/web run build",
     "start": "npm -w @portfolio/web run start",
     "cv": "node scripts/setup-hooks.mjs && tsx apps/hub/src/documents/cli.ts publish",

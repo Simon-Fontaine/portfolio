@@ -3,6 +3,10 @@
 Written on 1 December 2026, from a fresh read of the code, docs and data, all checks
 run, and the hub used against a copy of the real database.
 
+> **Status:** implemented on branch `refactor/consolidation` (see `docs/HANDOFF.md`).
+> Changes from this plan: the data cleanup report is git-ignored (the repository is
+> public and the report holds contacts and notes); per-variant skill items are edited in
+> the JSON, not in the CV editor.
 
 ## TL;DR
 
