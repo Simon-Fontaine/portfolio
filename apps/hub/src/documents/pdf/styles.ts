@@ -209,7 +209,7 @@ export function getDocumentFontsCss(): string {
 
 /**
  * Compiles Tailwind CSS v4 from `@portfolio/ui/theme.css` scoped to the
- * document templates in `packages/documents/src/templates/`.
+ * document templates in `apps/hub/src/documents/templates/`.
  *
  * Cached by SHA-256 input hash both in-memory (auto-invalidating if templates
  * or theme tokens change) and on disk (`node_modules/.cache/portfolio-documents/`)

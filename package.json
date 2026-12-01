@@ -16,7 +16,6 @@
     "start": "npm -w @portfolio/web run start",
     "cv": "node scripts/setup-hooks.mjs && tsx apps/hub/src/documents/cli.ts publish",
     "cv:check": "tsx apps/hub/src/documents/cli.ts check",
-    "doc": "tsx apps/hub/src/documents/cli.ts",
     "lint": "biome check",
     "format": "node scripts/setup-hooks.mjs && biome check --write",
     "typecheck": "npm -w @portfolio/web run typecheck && npm -w @portfolio/hub run typecheck && tsc --noEmit",
