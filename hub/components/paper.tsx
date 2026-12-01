@@ -31,9 +31,16 @@ export interface PageEditing {
   onDateClick?: (el: HTMLElement) => void;
 }
 
+/** How the page is shown: printed (links), edited, or as a thumbnail. */
+interface Mode {
+  edit?: PageEditing;
+  /** Thumbnails sit inside links: they render without any <a>. */
+  links: boolean;
+}
+
 function T({
   field,
-  edit,
+  mode,
   block,
   as,
   className,
@@ -43,7 +50,7 @@ function T({
   onBackspaceAtStart,
 }: {
   field: Field;
-  edit?: PageEditing;
+  mode: Mode;
   block: string;
   as?: ElementType;
   className?: string;
@@ -53,6 +60,7 @@ function T({
   onBackspaceAtStart?: (text: string) => void;
 }) {
   const Tag = as ?? "span";
+  const edit = mode.edit;
   if (!edit)
     return className || as ? (
       <Tag className={className}>{field.value}</Tag>
@@ -81,30 +89,27 @@ function T({
 /** A link in the PDF; plain text while editing (a click must not navigate). */
 function Linked({
   url,
-  edit,
+  mode,
   children,
 }: {
   url?: string;
-  edit?: PageEditing;
+  mode: Mode;
   children: ReactNode;
 }) {
-  if (!url || edit) return <>{children}</>;
+  if (!url || mode.edit || !mode.links) return <>{children}</>;
   return <a href={url}>{children}</a>;
 }
 
-const blockClass = (
-  edit: PageEditing | undefined,
-  block: string,
-  base: string,
-) => (edit?.highlight === block ? `${base} is-highlighted` : base);
+const blockClass = (mode: Mode, block: string, base: string) =>
+  mode.edit?.highlight === block ? `${base} is-highlighted` : base;
 
-function Header({ header, edit }: { header: HeaderView; edit?: PageEditing }) {
+function Header({ header, mode }: { header: HeaderView; mode: Mode }) {
   return (
-    <header data-block="header" className={blockClass(edit, "header", "")}>
+    <header data-block="header" className={blockClass(mode, "header", "")}>
       <div className="doc-name">{header.name}</div>
       <T
         field={header.headline}
-        edit={edit}
+        mode={mode}
         block="header"
         as="div"
         className="doc-headline"
@@ -116,11 +121,9 @@ function Header({ header, edit }: { header: HeaderView; edit?: PageEditing }) {
             {line.map((contact, index) => (
               <span key={contact.label}>
                 {index > 0 && <span className="doc-sep">|</span>}
-                {contact.url && !edit ? (
-                  <a href={contact.url}>{contact.label}</a>
-                ) : (
-                  contact.label
-                )}
+                <Linked url={contact.url} mode={mode}>
+                  {contact.label}
+                </Linked>
               </span>
             ))}
           </div>
@@ -130,19 +133,20 @@ function Header({ header, edit }: { header: HeaderView; edit?: PageEditing }) {
   );
 }
 
-function Entry({ entry, edit }: { entry: EntryView; edit?: PageEditing }) {
+function Entry({ entry, mode }: { entry: EntryView; mode: Mode }) {
   const b = entry.block;
+  const edit = mode.edit;
   return (
-    <div data-block={b} className={blockClass(edit, b, "cv-entry")}>
+    <div data-block={b} className={blockClass(mode, b, "cv-entry")}>
       <div className="cv-row">
         <div className="min-w-0">
-          <Linked url={entry.titleUrl} edit={edit}>
-            <T field={entry.title} edit={edit} block={b} className="cv-title" />
+          <Linked url={entry.titleUrl} mode={mode}>
+            <T field={entry.title} mode={mode} block={b} className="cv-title" />
           </Linked>
           {entry.note && (
             <span className="cv-note">
               {" – "}
-              <T field={entry.note} edit={edit} block={b} />
+              <T field={entry.note} mode={mode} block={b} />
             </span>
           )}
         </div>
@@ -152,8 +156,8 @@ function Entry({ entry, edit }: { entry: EntryView; edit?: PageEditing }) {
         <div className="cv-row">
           <span className="cv-subtitle min-w-0">
             {entry.subtitle && (
-              <Linked url={entry.subtitleUrl} edit={edit}>
-                <T field={entry.subtitle} edit={edit} block={b} />
+              <Linked url={entry.subtitleUrl} mode={mode}>
+                <T field={entry.subtitle} mode={mode} block={b} />
               </Linked>
             )}
           </span>
@@ -163,7 +167,7 @@ function Entry({ entry, edit }: { entry: EntryView; edit?: PageEditing }) {
       {entry.tech && (
         <T
           field={entry.tech}
-          edit={edit}
+          mode={mode}
           block={b}
           as="div"
           className="cv-tech"
@@ -172,7 +176,7 @@ function Entry({ entry, edit }: { entry: EntryView; edit?: PageEditing }) {
       {entry.summary && (
         <T
           field={entry.summary}
-          edit={edit}
+          mode={mode}
           block={b}
           as="div"
           className="cv-summary"
@@ -187,7 +191,7 @@ function Entry({ entry, edit }: { entry: EntryView; edit?: PageEditing }) {
                 <span className="cv-bullet-mark">•</span>
                 <T
                   field={bullet.text}
-                  edit={edit}
+                  mode={mode}
                   block={b}
                   as="span"
                   className="min-w-0 flex-1"
@@ -214,19 +218,28 @@ function Entry({ entry, edit }: { entry: EntryView; edit?: PageEditing }) {
   );
 }
 
-export function CvPaper({ view, edit }: { view: CvView; edit?: PageEditing }) {
+export function CvPaper({
+  view,
+  edit,
+  links = true,
+}: {
+  view: CvView;
+  edit?: PageEditing;
+  links?: boolean;
+}) {
+  const mode: Mode = { edit, links };
   const labels = docLabels[view.lang];
   return (
     <div className="paper paper-cv" lang={view.lang}>
       <div className="paper-body">
-        <Header header={view.header} edit={edit} />
+        <Header header={view.header} mode={mode} />
         {view.sections.map((section) => {
           const block = `section:${section.kind}`;
           return (
             <section key={section.kind} className="cv-section">
               <T
                 field={section.title}
-                edit={edit}
+                mode={mode}
                 block={block}
                 as="h2"
                 className="cv-section-title"
@@ -234,11 +247,11 @@ export function CvPaper({ view, edit }: { view: CvView; edit?: PageEditing }) {
               {section.kind === "summary" && (
                 <div
                   data-block="summary"
-                  className={blockClass(edit, "summary", "cv-entry")}
+                  className={blockClass(mode, "summary", "cv-entry")}
                 >
                   <T
                     field={section.text}
-                    edit={edit}
+                    mode={mode}
                     block="summary"
                     as="div"
                   />
@@ -246,20 +259,20 @@ export function CvPaper({ view, edit }: { view: CvView; edit?: PageEditing }) {
               )}
               {"entries" in section &&
                 section.entries.map((entry) => (
-                  <Entry key={entry.id} entry={entry} edit={edit} />
+                  <Entry key={entry.id} entry={entry} mode={mode} />
                 ))}
               {section.kind === "skills" &&
                 section.lines.map((line) => (
                   <div
                     key={line.id}
                     data-block={line.block}
-                    className={blockClass(edit, line.block, "cv-line")}
+                    className={blockClass(mode, line.block, "cv-line")}
                   >
                     <span className="cv-label">
-                      <T field={line.label} edit={edit} block={line.block} />
+                      <T field={line.label} mode={mode} block={line.block} />
                       {labels.colon.trimEnd()}
                     </span>{" "}
-                    <T field={line.value} edit={edit} block={line.block} />
+                    <T field={line.value} mode={mode} block={line.block} />
                   </div>
                 ))}
             </section>
@@ -280,19 +293,22 @@ const plain = (key: string, value: string): Field => ({
 export function LetterPaper({
   view,
   edit,
+  links = true,
 }: {
   view: LetterView;
   edit?: PageEditing;
+  links?: boolean;
 }) {
+  const mode: Mode = { edit, links };
   const colon = docLabels[view.lang].colon;
   return (
     <div className="paper paper-letter" lang={view.lang}>
       <div className="paper-body">
-        <Header header={view.header} edit={edit} />
+        <Header header={view.header} mode={mode} />
         <div className="letter-meta">
           <T
             field={plain("recipient", view.recipient)}
-            edit={edit}
+            mode={mode}
             block="recipient"
             as="div"
             className="letter-recipient min-w-0"
@@ -317,14 +333,14 @@ export function LetterPaper({
           {colon}
           <T
             field={plain("subject", view.subject)}
-            edit={edit}
+            mode={mode}
             block="subject"
             placeholder="Objet de la lettre"
           />
         </p>
         <T
           field={plain("greeting", view.greeting)}
-          edit={edit}
+          mode={mode}
           block="greeting"
           as="p"
           className="letter-greeting"
@@ -337,11 +353,11 @@ export function LetterPaper({
             <div
               key={paragraph.id}
               data-block={block}
-              className={blockClass(edit, block, "letter-paragraph")}
+              className={blockClass(mode, block, "letter-paragraph")}
             >
               <T
                 field={plain(block, paragraph.text)}
-                edit={edit}
+                mode={mode}
                 block={block}
                 as="p"
                 placeholder="Écrivez ici…"
@@ -362,7 +378,7 @@ export function LetterPaper({
         })}
         <T
           field={plain("closing", view.closing)}
-          edit={edit}
+          mode={mode}
           block="closing"
           as="p"
           className="letter-closing"
@@ -370,7 +386,7 @@ export function LetterPaper({
         />
         <T
           field={plain("signature", view.signature)}
-          edit={edit}
+          mode={mode}
           block="signature"
           as="p"
           className="letter-signature"

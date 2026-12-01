@@ -4,7 +4,6 @@ import { useState, useTransition } from "react";
 import { createApplication } from "~/lib/actions";
 import { today } from "~/lib/dates";
 import type { ApplicationKind, Lang } from "~/lib/types";
-import { channelSuggestions } from "~/lib/vocab";
 import { DateField } from "./date-field";
 import { Icon } from "./icons";
 import { Dialog, toast, toastError } from "./overlays";
@@ -233,11 +232,6 @@ export function NewApplicationDialog({
             </Field>
           </div>
         )}
-        <datalist id="channel-suggestions">
-          {channelSuggestions.map((c) => (
-            <option key={c} value={c} />
-          ))}
-        </datalist>
         <button type="submit" hidden />
       </form>
     </Dialog>
