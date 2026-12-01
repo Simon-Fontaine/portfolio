@@ -1,2 +1,175 @@
 @import "tailwindcss";
 @source "./**/*.{ts,tsx}";
+
+/* `.dark` on <html> is set before first paint by the inline theme script. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ── Shared Design System ────────────────────────────────────────────────────
+   Warm paper, ink, and one terracotta accent shared across apps/web, apps/hub,
+   and print documents. Rounded controls, generous radii, 2px structural lines. */
+:root {
+  --background: oklch(0.985 0.006 85);
+  --foreground: oklch(0.25 0.015 50);
+  --muted-foreground: oklch(0.47 0.016 55);
+  --surface: oklch(0.955 0.011 82);
+  --surface-hover: oklch(0.925 0.014 80);
+  --border: oklch(0.895 0.012 80);
+  --accent: oklch(0.56 0.17 38);
+  --accent-hover: oklch(0.5 0.165 38);
+  --accent-foreground: oklch(0.99 0.005 85);
+  --accent-soft: color-mix(in oklch, var(--accent) 13%, var(--background));
+  --success: oklch(0.62 0.15 150);
+  --success-soft: color-mix(in oklch, var(--success) 16%, var(--background));
+  --warning: oklch(0.93 0.09 95);
+  --warning-foreground: oklch(0.35 0.08 75);
+  --danger: oklch(0.57 0.2 25);
+  --danger-soft: color-mix(in oklch, var(--danger) 14%, var(--background));
+
+  --radius-control: 999px;
+  --radius-tile: 0.875rem;
+  --radius-panel: 1.25rem;
+  --fast: 120ms;
+  --slow: 240ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --rail: 15.5rem;
+  --topbar: 3.75rem;
+  color-scheme: light;
+}
+
+.dark {
+  --background: oklch(0.175 0.008 55);
+  --foreground: oklch(0.94 0.01 85);
+  --muted-foreground: oklch(0.72 0.014 75);
+  --surface: oklch(0.225 0.01 55);
+  --surface-hover: oklch(0.27 0.012 55);
+  --border: oklch(0.31 0.012 55);
+  --accent: oklch(0.78 0.13 50);
+  --accent-hover: oklch(0.84 0.11 55);
+  --accent-foreground: oklch(0.2 0.02 50);
+  --accent-soft: color-mix(in oklch, var(--accent) 13%, var(--background));
+  --success: oklch(0.76 0.15 150);
+  --success-soft: color-mix(in oklch, var(--success) 16%, var(--background));
+  --warning: oklch(0.38 0.07 95);
+  --warning-foreground: oklch(0.94 0.04 90);
+  --danger: oklch(0.7 0.17 25);
+  --danger-soft: color-mix(in oklch, var(--danger) 18%, var(--background));
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+
+  --radius-control: var(--radius-control);
+  --radius-tile: var(--radius-tile);
+  --radius-panel: var(--radius-panel);
+
+  --spacing-rail: var(--rail);
+  --spacing-topbar: var(--topbar);
+
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    var(--font-bricolage), var(--font-figtree), system-ui, sans-serif;
+  --font-document:
+    var(--font-source-sans), "Source Sans 3", ui-sans-serif, system-ui,
+    sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: calc(var(--topbar) + 1.25rem);
+    -webkit-text-size-adjust: 100%;
+  }
+  /* Prevent background scrolling while a native modal dialog is open. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+  p,
+  li,
+  dd {
+    text-wrap: pretty;
+  }
+  button {
+    cursor: pointer;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--accent) 25%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 0.375rem;
+  }
+  [tabindex="-1"]:focus {
+    outline: none;
+  }
+  @media (min-width: 80rem) {
+    html {
+      scroll-padding-top: 1.5rem;
+    }
+  }
+}
+
+/* Cross-fade when toggling light/dark theme. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: Accessibility override for every animation. */
+    animation: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: Accessibility override for every transition. */
+    transition: none !important;
+  }
+}
+
+@media print {
+  body {
+    background: white;
+    color: #111111;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

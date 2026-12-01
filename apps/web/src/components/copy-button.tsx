@@ -1,5 +1,6 @@
 "use client";
 
+import { buttonVariants, cn } from "@portfolio/ui";
 import { useEffect, useState } from "react";
 
 /**
@@ -25,7 +26,10 @@ export function CopyButton({
   return (
     <button
       type="button"
-      className="copy btn btn-secondary"
+      className={buttonVariants({
+        variant: "secondary",
+        className: "inline-grid",
+      })}
       data-copied={copied}
       onClick={async () => {
         try {
@@ -36,8 +40,23 @@ export function CopyButton({
         }
       }}
     >
-      <span data-label="idle">{label}</span>
-      <span data-label="done" aria-hidden="true">
+      <span
+        data-label="idle"
+        className={cn(
+          "[grid-area:1/1] transition-[opacity,translate] duration-[120ms,240ms] ease-[ease,var(--ease)]",
+          copied && "-translate-y-2 opacity-0",
+        )}
+      >
+        {label}
+      </span>
+      <span
+        data-label="done"
+        aria-hidden="true"
+        className={cn(
+          "[grid-area:1/1] transition-[opacity,translate] duration-[120ms,240ms] ease-[ease,var(--ease)]",
+          copied ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
+        )}
+      >
         {copiedLabel}
       </span>
       <span className="sr-only" aria-live="polite">

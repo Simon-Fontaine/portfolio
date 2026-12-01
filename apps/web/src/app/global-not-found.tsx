@@ -1,6 +1,8 @@
 import { defaultLocale, locales } from "@portfolio/content";
+import { buttonVariants, cn } from "@portfolio/ui";
 import type { Metadata } from "next";
 import { ui } from "@/content/ui";
+import { containerPage } from "@/lib/styles";
 import { themeScript } from "@/lib/theme";
 import { fontVariables } from "./fonts";
 import "./globals.css";
@@ -29,7 +31,12 @@ export default function GlobalNotFound() {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
-        <main className="container-page flex min-h-svh flex-col items-center justify-center gap-12 py-16 text-center">
+        <main
+          className={cn(
+            containerPage,
+            "flex min-h-svh flex-col items-center justify-center gap-12 py-16 text-center",
+          )}
+        >
           <p className="font-display text-xl font-bold text-accent">404</p>
           {locales.map((locale, index) => {
             const Heading = index === 0 ? "h1" : "h2";
@@ -47,9 +54,9 @@ export default function GlobalNotFound() {
                 </p>
                 <a
                   href={`/${locale}`}
-                  className={
-                    index === 0 ? "btn btn-primary" : "btn btn-secondary"
-                  }
+                  className={buttonVariants({
+                    variant: index === 0 ? "primary" : "secondary",
+                  })}
                 >
                   {e.home[locale]}
                 </a>

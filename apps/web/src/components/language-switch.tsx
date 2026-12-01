@@ -1,6 +1,7 @@
 "use client";
 
 import { type Locale, localeInfo, locales } from "@portfolio/content";
+import { buttonVariants } from "@portfolio/ui";
 import { usePathname } from "next/navigation";
 import { GlobeIcon } from "./icons";
 
@@ -39,7 +40,7 @@ export function LanguageSwitch({
         hrefLang={other}
         lang={other}
         aria-label={label}
-        className="btn btn-ghost px-3"
+        className={buttonVariants({ variant: "ghost", size: "compact" })}
         onClick={(event) => {
           const id = currentSectionId();
           if (id && id !== "top")

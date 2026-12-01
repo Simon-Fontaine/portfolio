@@ -1,5 +1,6 @@
 "use client";
 
+import { buttonVariants } from "@portfolio/ui";
 import { useEffect } from "react";
 import { THEME_STORAGE_KEY as STORAGE_KEY } from "@/lib/theme";
 import { MoonIcon, SunIcon } from "./icons";
@@ -30,7 +31,7 @@ export function ThemeToggle({ label }: { label: string }) {
   return (
     <button
       type="button"
-      className="theme-toggle btn btn-icon btn-ghost"
+      className={buttonVariants({ variant: "ghost", size: "icon" })}
       aria-label={label}
       onClick={() => {
         const dark = !document.documentElement.classList.contains("dark");
@@ -46,9 +47,9 @@ export function ThemeToggle({ label }: { label: string }) {
         }
       }}
     >
-      {/* The visible icon is chosen in CSS from the `.dark` class (globals.css). */}
-      <MoonIcon aria-hidden="true" className="moon" />
-      <SunIcon aria-hidden="true" className="sun" />
+      {/* The visible icon shows the theme you would switch to. */}
+      <MoonIcon aria-hidden="true" className="dark:hidden" />
+      <SunIcon aria-hidden="true" className="hidden dark:block" />
     </button>
   );
 }

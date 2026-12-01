@@ -1,4 +1,5 @@
 import { cvHref, isLocale, locales } from "@portfolio/content";
+import { buttonVariants } from "@portfolio/ui";
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { Journey } from "@/components/journey";
@@ -76,7 +77,11 @@ export default async function LocaleLayout({
       <body className="flex min-h-svh flex-col">
         <a
           href="#main"
-          className="btn btn-primary fixed top-2 left-2 z-50 -translate-y-24 focus:translate-y-0"
+          className={buttonVariants({
+            variant: "primary",
+            className:
+              "fixed top-2 left-2 z-50 -translate-y-24 focus:translate-y-0",
+          })}
         >
           {t.nav.skip}
         </a>
@@ -97,7 +102,7 @@ export default async function LocaleLayout({
             language: t.nav.language,
           }}
         />
-        <div className="page-shell flex flex-1 flex-col">
+        <div className="flex flex-1 flex-col xl:pl-rail print:pl-0">
           <main id="main" tabIndex={-1} className="flex-1">
             {children}
           </main>

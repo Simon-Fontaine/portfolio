@@ -1,7 +1,9 @@
 import { formatMonths, formatPlace, formatYears } from "@portfolio/content";
+import { cn } from "@portfolio/ui";
 import { ExternalLink, Section, TechList } from "@/components/section";
 import { Timeline, TimelineItem } from "@/components/timeline";
 import type { Content } from "@/lib/content";
+import { bulletList, metaText } from "@/lib/styles";
 
 export function ExperienceSection({ content }: { content: Content }) {
   const { profile: p, t, locale } = content;
@@ -15,7 +17,7 @@ export function ExperienceSection({ content }: { content: Content }) {
             months={formatMonths(job.period, locale)}
           >
             <h3 className="text-2xl">{job.role}</h3>
-            <p className="meta mt-1.5 flex flex-wrap gap-x-3">
+            <p className={cn(metaText, "mt-1.5 flex flex-wrap gap-x-3")}>
               <span className="font-semibold text-foreground">
                 {job.url ? (
                   <ExternalLink href={job.url} newTabLabel={t.labels.newTab}>
@@ -29,7 +31,7 @@ export function ExperienceSection({ content }: { content: Content }) {
             </p>
             {job.summary && <p className="mt-4">{job.summary}</p>}
             {job.highlights && (
-              <ul className="bullets mt-4">
+              <ul className={cn(bulletList, "mt-4")}>
                 {job.highlights.map((item) => (
                   <li key={item.id}>{item.text}</li>
                 ))}

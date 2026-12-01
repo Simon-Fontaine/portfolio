@@ -1,8 +1,10 @@
 "use client";
 
 import type { Locale } from "@portfolio/content";
+import { buttonVariants, cn } from "@portfolio/ui";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { brandLink, containerPage } from "@/lib/styles";
 import {
   CloseIcon,
   DownloadIcon,
@@ -112,11 +114,17 @@ function Steps({
   onNavigate?: (id: string) => void;
 }) {
   return (
-    <div className="steps">
-      <span className="steps-track" aria-hidden="true">
-        <span style={{ transform: `scaleY(${home ? progress : 0})` }} />
+    <div className="relative pl-3.5">
+      <span
+        className="absolute inset-y-2 left-0 w-0.5 overflow-hidden rounded-[1px] bg-border"
+        aria-hidden="true"
+      >
+        <span
+          className="block h-full origin-top bg-accent"
+          style={{ transform: `scaleY(${home ? progress : 0})` }}
+        />
       </span>
-      <ol>
+      <ol className="grid gap-0.5">
         {steps.map((step, index) => {
           const Icon = sectionIcons[step.id];
           return (
@@ -125,6 +133,7 @@ function Steps({
                 href={`/${locale}#${step.id}`}
                 aria-current={home && index === active ? "location" : undefined}
                 onClick={() => onNavigate?.(step.id)}
+                className="flex min-h-11 items-center gap-3 rounded-tile px-3 font-[550] text-muted-foreground transition-[background-color,color] duration-120 ease-linear hover:bg-surface hover:text-foreground aria-[current]:bg-accent-soft aria-[current]:text-foreground aria-[current]:[&_svg]:text-accent [&_svg]:size-5 [&_svg]:shrink-0"
               >
                 <Icon aria-hidden="true" />
                 {step.label}
@@ -165,12 +174,16 @@ export function Journey({
   );
   const dialog = useRef<HTMLDialogElement>(null);
   const brand = (
-    <a href={`/${locale}`} className="brand">
+    <a href={`/${locale}`} className={brandLink}>
       {name}
     </a>
   );
   const download = (
-    <a href={cv.href} download className="btn btn-secondary">
+    <a
+      href={cv.href}
+      download
+      className={buttonVariants({ variant: "secondary" })}
+    >
       <DownloadIcon aria-hidden="true" />
       {cv.label}
     </a>
@@ -188,7 +201,7 @@ export function Journey({
   return (
     <>
       {/* Large screens: fixed rail */}
-      <aside className="rail">
+      <aside className="hidden xl:fixed xl:inset-y-0 xl:left-0 xl:z-40 xl:flex xl:w-rail xl:flex-col xl:justify-between xl:gap-8 xl:overflow-y-auto xl:px-5 xl:pt-7 xl:pb-5 print:hidden">
         {brand}
         <nav aria-label={labels.nav}>
           <Steps
@@ -209,15 +222,15 @@ export function Journey({
       </aside>
 
       {/* Smaller screens: sticky top bar with a progress line */}
-      <header className="topbar">
-        <div className="container-page flex h-full items-center">
+      <header className="sticky top-0 z-40 h-topbar bg-[color-mix(in_oklch,var(--background)_90%,transparent)] backdrop-blur-md xl:hidden print:hidden">
+        <div className={cn(containerPage, "flex h-full items-center")}>
           <span className="-ml-3">{brand}</span>
           <div className="-mr-3 ml-auto flex items-center">
             <LanguageSwitch locale={locale} label={labels.language} compact />
             <ThemeToggle label={labels.theme} />
             <button
               type="button"
-              className="btn btn-icon btn-ghost"
+              className={buttonVariants({ variant: "ghost", size: "icon" })}
               aria-label={labels.open}
               aria-haspopup="dialog"
               onClick={() => dialog.current?.showModal()}
@@ -226,15 +239,21 @@ export function Journey({
             </button>
           </div>
         </div>
-        <span className="topbar-progress" aria-hidden="true">
-          <span style={{ transform: `scaleX(${home ? progress : 0})` }} />
+        <span
+          className="absolute inset-x-0 bottom-0 h-0.5 bg-border"
+          aria-hidden="true"
+        >
+          <span
+            className="block h-full origin-left bg-accent"
+            style={{ transform: `scaleX(${home ? progress : 0})` }}
+          />
         </span>
       </header>
 
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: backdrop click is a mouse shortcut; keyboard users have Escape (native) and the close button. */}
       <dialog
         ref={dialog}
-        className="menu-dialog"
+        className="menu-dialog m-0 ml-auto h-dvh max-h-none w-[min(21rem,100vw)] max-w-none bg-background text-foreground"
         aria-label={labels.menu}
         onClick={(event) => {
           // A click on the backdrop (outside the panel) closes the menu.
@@ -246,7 +265,11 @@ export function Journey({
             <span className="-ml-3">{brand}</span>
             <button
               type="button"
-              className="btn btn-icon btn-ghost -mr-2"
+              className={buttonVariants({
+                variant: "ghost",
+                size: "icon",
+                className: "-mr-2",
+              })}
               aria-label={labels.close}
               onClick={() => dialog.current?.close()}
             >

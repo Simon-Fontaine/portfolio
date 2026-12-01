@@ -1,4 +1,5 @@
 import { cvHref, formatPlace } from "@portfolio/content";
+import { buttonVariants, cn } from "@portfolio/ui";
 import {
   BrandIcon,
   DegreeIcon,
@@ -9,6 +10,7 @@ import {
   socialNames,
 } from "@/components/icons";
 import type { Content } from "@/lib/content";
+import { containerPage, readingColumn } from "@/lib/styles";
 
 /** "Role | Specialties" → the role, then the specialties on their own line. */
 function splitHeadline(headline: string) {
@@ -45,7 +47,12 @@ export function Hero({ content }: { content: Content }) {
 
   return (
     <section id="top" aria-labelledby="hero-title" tabIndex={-1}>
-      <div className="container-page pt-[clamp(3rem,9vw,6.5rem)] pb-[clamp(2rem,5vw,3.5rem)]">
+      <div
+        className={cn(
+          containerPage,
+          "pt-[clamp(3rem,9vw,6.5rem)] pb-[clamp(2rem,5vw,3.5rem)]",
+        )}
+      >
         <p className="flex items-center gap-2.5 font-semibold">
           <span
             className="size-2.5 shrink-0 rounded-full bg-success"
@@ -68,7 +75,7 @@ export function Hero({ content }: { content: Content }) {
           )}
         </p>
 
-        <div className="reading mt-8">
+        <div className={cn(readingColumn, "mt-8")}>
           <p className="text-lg leading-relaxed">{p.summary}</p>
           <p className="mt-4 leading-relaxed text-muted-foreground">
             {p.about}
@@ -76,11 +83,18 @@ export function Hero({ content }: { content: Content }) {
         </div>
 
         <div className="mt-9 flex flex-wrap items-center gap-2.5">
-          <a href={cvHref(locale)} download className="btn btn-primary">
+          <a
+            href={cvHref(locale)}
+            download
+            className={buttonVariants({ variant: "primary" })}
+          >
             <DownloadIcon aria-hidden="true" />
             {t.actions.downloadCv}
           </a>
-          <a href={`mailto:${p.email}`} className="btn btn-secondary">
+          <a
+            href={`mailto:${p.email}`}
+            className={buttonVariants({ variant: "secondary" })}
+          >
             <MailIcon aria-hidden="true" />
             {t.actions.contact}
           </a>
@@ -90,7 +104,7 @@ export function Hero({ content }: { content: Content }) {
               href={link.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn btn-icon btn-secondary"
+              className={buttonVariants({ variant: "secondary", size: "icon" })}
               aria-label={`${socialNames[link.id]} ${t.labels.newTab}`}
             >
               <BrandIcon name={link.id} />

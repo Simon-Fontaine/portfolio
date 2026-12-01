@@ -1,5 +1,7 @@
+import { cn } from "@portfolio/ui";
 import { Section } from "@/components/section";
 import type { Content } from "@/lib/content";
+import { definitionRows, inlineList, subheadText } from "@/lib/styles";
 
 export function SkillsSection({ content }: { content: Content }) {
   const { profile: p, t } = content;
@@ -7,12 +9,12 @@ export function SkillsSection({ content }: { content: Content }) {
     <Section id="skills" title={t.sections.skills}>
       <div className="max-w-[48rem]">
         <p className="-mt-3 mb-8 text-muted-foreground">{t.intros.skills}</p>
-        <dl className="rows">
+        <dl className={definitionRows}>
           {p.skills.map((group) => (
             <div key={group.id}>
               <dt>{group.name}</dt>
               <dd>
-                <ul className="inline-list">
+                <ul className={inlineList}>
                   {group.items.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
@@ -22,8 +24,8 @@ export function SkillsSection({ content }: { content: Content }) {
           ))}
         </dl>
 
-        <h3 className="subhead mt-12">{t.sections.languages}</h3>
-        <dl className="rows mt-5">
+        <h3 className={cn(subheadText, "mt-12")}>{t.sections.languages}</h3>
+        <dl className={cn(definitionRows, "mt-5")}>
           {p.languages.map((language) => (
             <div key={language.name}>
               <dt>{language.name}</dt>

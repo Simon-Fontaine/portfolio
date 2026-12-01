@@ -1,8 +1,10 @@
 import { isLocale } from "@portfolio/content";
+import { cn } from "@portfolio/ui";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getContent } from "@/lib/content";
 import { alternates, openGraphLocales } from "@/lib/site";
+import { containerPage, linkText, readingColumn } from "@/lib/styles";
 
 export async function generateMetadata({
   params,
@@ -43,8 +45,8 @@ export default async function PrivacyPage({
   ];
 
   return (
-    <article className="container-page py-16 sm:py-24">
-      <div className="reading">
+    <article className={cn(containerPage, "py-16 sm:py-24")}>
+      <div className={readingColumn}>
         <h1 className="text-4xl sm:text-5xl">{t.privacy.title}</h1>
         <p className="mt-6 text-lg text-muted-foreground">{t.privacy.intro}</p>
         <div className="mt-12 grid gap-10">
@@ -59,7 +61,7 @@ export default async function PrivacyPage({
             <ul className="mt-3 grid gap-2">
               <li>
                 <a
-                  className="link"
+                  className={linkText}
                   href="https://www.autoriteprotectiondonnees.be/"
                   hrefLang={locale}
                 >
@@ -68,7 +70,7 @@ export default async function PrivacyPage({
               </li>
               <li>
                 <a
-                  className="link"
+                  className={linkText}
                   href="https://vercel.com/legal/privacy-policy"
                   hrefLang="en"
                 >
@@ -76,7 +78,7 @@ export default async function PrivacyPage({
                 </a>
               </li>
               <li>
-                <a className="link" href={`mailto:${p.email}`}>
+                <a className={linkText} href={`mailto:${p.email}`}>
                   {p.email}
                 </a>
               </li>

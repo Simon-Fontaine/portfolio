@@ -1,8 +1,9 @@
 import { formatPeriod } from "@portfolio/content";
+import { cn, Panel } from "@portfolio/ui";
 import Image from "next/image";
 import { ExternalLink, Section, TechList } from "@/components/section";
-import { cn } from "@/lib/cn";
 import type { Content } from "@/lib/content";
+import { bulletList, inlineList, metaText, subheadText } from "@/lib/styles";
 
 /** "Juillet 2025" → "juillet 2025" when it follows other text. */
 const lowerFirst = (text?: string) =>
@@ -58,8 +59,10 @@ export function ProjectsSection({ content }: { content: Content }) {
               <p className="mt-4 text-lg">{project.summary}</p>
               {project.highlights && (
                 <>
-                  <h4 className="subhead mt-7">{t.labels.contribution}</h4>
-                  <ul className="bullets mt-3">
+                  <h4 className={cn(subheadText, "mt-7")}>
+                    {t.labels.contribution}
+                  </h4>
+                  <ul className={cn(bulletList, "mt-3")}>
                     {project.highlights.map((item) => (
                       <li key={item.id}>{item.text}</li>
                     ))}
@@ -67,7 +70,7 @@ export function ProjectsSection({ content }: { content: Content }) {
                 </>
               )}
             </div>
-            <div className="sheet panel lg:col-span-5">
+            <Panel className="lg:col-span-5">
               {project.screenshot && (
                 <Image
                   src={project.screenshot.src}
@@ -78,7 +81,7 @@ export function ProjectsSection({ content }: { content: Content }) {
                   className="mb-6 h-auto w-full rounded-[0.875rem]"
                 />
               )}
-              <dl>
+              <dl className="grid gap-3.5 [&_dt]:text-[0.875rem] [&_dt]:font-[650] [&_dt]:text-muted-foreground">
                 <div>
                   <dt>{t.labels.context}</dt>
                   <dd>{project.context}</dd>
@@ -92,7 +95,7 @@ export function ProjectsSection({ content }: { content: Content }) {
                 <div>
                   <dt>{t.labels.technologies}</dt>
                   <dd>
-                    <ul className="inline-list">
+                    <ul className={inlineList}>
                       {project.tech.map((item) => (
                         <li key={item}>{item}</li>
                       ))}
@@ -101,7 +104,7 @@ export function ProjectsSection({ content }: { content: Content }) {
                 </div>
               </dl>
               {links(project)}
-            </div>
+            </Panel>
           </article>
         ))}
       </div>
@@ -109,10 +112,13 @@ export function ProjectsSection({ content }: { content: Content }) {
       {/* Smaller projects. */}
       {others.length > 0 && (
         <>
-          <h3 className="subhead mt-16">{t.labels.moreProjects}</h3>
+          <h3 className={cn(subheadText, "mt-16")}>{t.labels.moreProjects}</h3>
           <ul className="mt-5 grid gap-5 md:grid-cols-2">
             {others.map((project) => (
-              <li key={project.id} className="panel">
+              <li
+                key={project.id}
+                className="rounded-panel bg-surface p-[clamp(1.25rem,3vw,1.75rem)]"
+              >
                 <article>
                   <div className="flex items-center gap-4">
                     {project.image && (
@@ -121,14 +127,14 @@ export function ProjectsSection({ content }: { content: Content }) {
                         alt={project.image.alt}
                         width={48}
                         height={48}
-                        className="logo-tile"
+                        className="size-12 shrink-0 rounded-tile bg-white object-contain p-1"
                       />
                     )}
                     <div className="min-w-0">
                       <h4 className="font-display text-2xl leading-tight font-bold tracking-[-0.025em]">
                         {project.name}
                       </h4>
-                      <p className="meta">
+                      <p className={metaText}>
                         {[project.context, lowerFirst(date(project))]
                           .filter(Boolean)
                           .join(", ")}

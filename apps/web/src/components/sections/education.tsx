@@ -1,7 +1,9 @@
 import { formatMonths, formatPlace, formatYears } from "@portfolio/content";
+import { cn } from "@portfolio/ui";
 import { ExternalLink, Section } from "@/components/section";
 import { Timeline, TimelineItem } from "@/components/timeline";
 import type { Content } from "@/lib/content";
+import { metaText } from "@/lib/styles";
 
 export function EducationSection({ content }: { content: Content }) {
   const { profile: p, t, locale } = content;
@@ -17,7 +19,7 @@ export function EducationSection({ content }: { content: Content }) {
             <h3 className={item.summary ? "text-2xl" : "text-xl"}>
               {item.degree}
             </h3>
-            <p className="meta mt-1.5 flex flex-wrap gap-x-3">
+            <p className={cn(metaText, "mt-1.5 flex flex-wrap gap-x-3")}>
               <span className="font-semibold text-foreground">
                 {item.url ? (
                   <ExternalLink href={item.url} newTabLabel={t.labels.newTab}>
