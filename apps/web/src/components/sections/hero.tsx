@@ -66,7 +66,7 @@ export function Hero({ content }: { content: Content }) {
         >
           {p.name}
         </h1>
-        <p className="mt-6 font-display text-[clamp(1.375rem,3vw,1.75rem)] leading-tight font-semibold tracking-[-0.02em]">
+        <p className="mt-6 font-display text-[clamp(1.375rem,3vw,1.75rem)] leading-tight font-semibold tracking-subhead">
           {role}
           {specialties && (
             <span className="mt-1 block text-muted-foreground">

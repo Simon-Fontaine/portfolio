@@ -8,7 +8,7 @@ export function SiteFooter({ content }: { content: Content }) {
   const { profile: p, t, locale } = content;
   return (
     <footer className={containerPage}>
-      <div className="flex flex-col gap-3 border-t-2 py-7 text-[0.9375rem] text-muted-foreground md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-3 border-t-2 py-7 text-meta text-muted-foreground md:flex-row md:items-center md:justify-between">
         <p>{t.footer.copyright(new Date().getFullYear(), p.name)}</p>
         <nav aria-label={t.footer.links}>
           <ul className="flex flex-wrap items-center gap-x-6">

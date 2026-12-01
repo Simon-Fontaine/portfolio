@@ -7,7 +7,7 @@ export function SkillsSection({ content }: { content: Content }) {
   const { profile: p, t } = content;
   return (
     <Section id="skills" title={t.sections.skills}>
-      <div className="max-w-[48rem]">
+      <div className="max-w-skills">
         <p className="-mt-3 mb-8 text-muted-foreground">{t.intros.skills}</p>
         <dl className={definitionRows}>
           {p.skills.map((group) => (

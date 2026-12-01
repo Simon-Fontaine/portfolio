@@ -133,7 +133,7 @@ function Steps({
                 href={`/${locale}#${step.id}`}
                 aria-current={home && index === active ? "location" : undefined}
                 onClick={() => onNavigate?.(step.id)}
-                className="flex min-h-11 items-center gap-3 rounded-tile px-3 font-[550] text-muted-foreground transition-[background-color,color] duration-120 ease-linear hover:bg-surface hover:text-foreground aria-[current]:bg-accent-soft aria-[current]:text-foreground aria-[current]:[&_svg]:text-accent [&_svg]:size-5 [&_svg]:shrink-0"
+                className="flex min-h-11 items-center gap-3 rounded-tile px-3 font-nav text-muted-foreground transition-[background-color,color] duration-120 ease-linear hover:bg-surface hover:text-foreground aria-[current]:bg-accent-soft aria-[current]:text-foreground aria-[current]:[&_svg]:text-accent [&_svg]:size-5 [&_svg]:shrink-0"
               >
                 <Icon aria-hidden="true" />
                 {step.label}
@@ -222,7 +222,7 @@ export function Journey({
       </aside>
 
       {/* Smaller screens: sticky top bar with a progress line */}
-      <header className="sticky top-0 z-40 h-topbar bg-[color-mix(in_oklch,var(--background)_90%,transparent)] backdrop-blur-md xl:hidden print:hidden">
+      <header className="sticky top-0 z-40 h-topbar bg-topbar-bg backdrop-blur-md xl:hidden print:hidden">
         <div className={cn(containerPage, "flex h-full items-center")}>
           <span className="-ml-3">{brand}</span>
           <div className="-mr-3 ml-auto flex items-center">

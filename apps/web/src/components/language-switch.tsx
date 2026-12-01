@@ -40,7 +40,7 @@ export function LanguageSwitch({
         hrefLang={other}
         lang={other}
         aria-label={label}
-        className={buttonVariants({ variant: "ghost", size: "compact" })}
+        className={buttonVariants({ variant: "ghost", className: "px-3" })}
         onClick={(event) => {
           const id = currentSectionId();
           if (id && id !== "top")

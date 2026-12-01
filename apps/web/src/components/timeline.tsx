@@ -38,10 +38,10 @@ export function TimelineItem({
         className="timeline-dot absolute top-[0.3rem] left-[calc(var(--line)-0.375rem)] size-3.5 rounded-full bg-accent shadow-[0_0_0_4px_var(--background)]"
         aria-hidden="true"
       />
-      <p className="mb-1.5 flex flex-wrap items-baseline gap-x-2.5 font-display text-lg leading-6 font-bold tracking-[-0.02em] md:sticky md:top-[calc(var(--topbar)+1.5rem)] md:mb-0 md:flex-col md:items-end md:self-start md:pt-0.5 xl:top-8">
+      <p className="mb-1.5 flex flex-wrap items-baseline gap-x-2.5 font-display text-lg leading-6 font-bold tracking-subhead md:sticky md:top-[calc(var(--topbar)+1.5rem)] md:mb-0 md:flex-col md:items-end md:self-start md:pt-0.5 xl:top-8">
         {years}
         {months && (
-          <span className="font-sans text-[0.9375rem] font-normal tracking-normal text-muted-foreground">
+          <span className="font-sans text-meta leading-6 font-normal tracking-normal text-muted-foreground">
             {months}
           </span>
         )}

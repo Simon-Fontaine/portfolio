@@ -59,7 +59,7 @@ export function ProjectsSection({ content }: { content: Content }) {
               <p className="mt-4 text-lg">{project.summary}</p>
               {project.highlights && (
                 <>
-                  <h4 className={cn(subheadText, "mt-7")}>
+                  <h4 className={cn(subheadText, "mt-7 leading-body")}>
                     {t.labels.contribution}
                   </h4>
                   <ul className={cn(bulletList, "mt-3")}>
@@ -78,10 +78,10 @@ export function ProjectsSection({ content }: { content: Content }) {
                   width={1600}
                   height={1000}
                   sizes="(min-width: 1024px) 24rem, 92vw"
-                  className="mb-6 h-auto w-full rounded-[0.875rem]"
+                  className="mb-6 h-auto w-full rounded-tile"
                 />
               )}
-              <dl className="grid gap-3.5 [&_dt]:text-[0.875rem] [&_dt]:font-[650] [&_dt]:text-muted-foreground">
+              <dl className="grid gap-3.5 [&_dt]:text-label [&_dt]:font-semi [&_dt]:text-muted-foreground">
                 <div>
                   <dt>{t.labels.context}</dt>
                   <dd>{project.context}</dd>
@@ -115,10 +115,7 @@ export function ProjectsSection({ content }: { content: Content }) {
           <h3 className={cn(subheadText, "mt-16")}>{t.labels.moreProjects}</h3>
           <ul className="mt-5 grid gap-5 md:grid-cols-2">
             {others.map((project) => (
-              <li
-                key={project.id}
-                className="rounded-panel bg-surface p-[clamp(1.25rem,3vw,1.75rem)]"
-              >
+              <li key={project.id} className="rounded-panel bg-surface p-panel">
                 <article>
                   <div className="flex items-center gap-4">
                     {project.image && (
@@ -131,7 +128,7 @@ export function ProjectsSection({ content }: { content: Content }) {
                       />
                     )}
                     <div className="min-w-0">
-                      <h4 className="font-display text-2xl leading-tight font-bold tracking-[-0.025em]">
+                      <h4 className="font-display text-2xl leading-tight font-bold tracking-display">
                         {project.name}
                       </h4>
                       <p className={metaText}>

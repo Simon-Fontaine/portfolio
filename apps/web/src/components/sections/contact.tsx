@@ -17,7 +17,7 @@ export function ContactSection({ content }: { content: Content }) {
           href={`mailto:${p.email}`}
           className={cn(
             linkText,
-            "font-display text-[clamp(1.5rem,5.4vw,2.75rem)] leading-tight font-bold tracking-[-0.02em] break-all",
+            "font-display text-[clamp(1.5rem,5.4vw,2.75rem)] leading-tight font-bold tracking-subhead break-all",
           )}
         >
           {p.email}

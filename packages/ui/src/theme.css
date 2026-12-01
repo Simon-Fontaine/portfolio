@@ -14,10 +14,14 @@
   --surface: oklch(0.955 0.011 82);
   --surface-hover: oklch(0.925 0.014 80);
   --border: oklch(0.895 0.012 80);
+  --border-hover: color-mix(in oklch, var(--accent) 35%, var(--border));
   --accent: oklch(0.56 0.17 38);
   --accent-hover: oklch(0.5 0.165 38);
   --accent-foreground: oklch(0.99 0.005 85);
   --accent-soft: color-mix(in oklch, var(--accent) 13%, var(--background));
+  --accent-underline: color-mix(in oklch, var(--accent) 40%, transparent);
+  --topbar-bg: color-mix(in oklch, var(--background) 90%, transparent);
+  --backdrop: oklch(0.15 0.01 55 / 0.45);
   --success: oklch(0.62 0.15 150);
   --success-soft: color-mix(in oklch, var(--success) 16%, var(--background));
   --warning: oklch(0.93 0.09 95);
@@ -44,10 +48,14 @@
   --surface: oklch(0.225 0.01 55);
   --surface-hover: oklch(0.27 0.012 55);
   --border: oklch(0.31 0.012 55);
+  --border-hover: color-mix(in oklch, var(--accent) 35%, var(--border));
   --accent: oklch(0.78 0.13 50);
   --accent-hover: oklch(0.84 0.11 55);
   --accent-foreground: oklch(0.2 0.02 50);
   --accent-soft: color-mix(in oklch, var(--accent) 13%, var(--background));
+  --accent-underline: color-mix(in oklch, var(--accent) 40%, transparent);
+  --topbar-bg: color-mix(in oklch, var(--background) 90%, transparent);
+  --backdrop: oklch(0.15 0.01 55 / 0.45);
   --success: oklch(0.76 0.15 150);
   --success-soft: color-mix(in oklch, var(--success) 16%, var(--background));
   --warning: oklch(0.38 0.07 95);
@@ -58,16 +66,21 @@
 }
 
 @theme inline {
+  /* Colors */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-muted-foreground: var(--muted-foreground);
   --color-surface: var(--surface);
   --color-surface-hover: var(--surface-hover);
   --color-border: var(--border);
+  --color-border-hover: var(--border-hover);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent-soft: var(--accent-soft);
+  --color-accent-underline: var(--accent-underline);
+  --color-topbar-bg: var(--topbar-bg);
+  --color-backdrop: var(--backdrop);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
@@ -75,19 +88,51 @@
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
 
-  --radius-control: var(--radius-control);
-  --radius-tile: var(--radius-tile);
-  --radius-panel: var(--radius-panel);
-
-  --spacing-rail: var(--rail);
-  --spacing-topbar: var(--topbar);
-
+  /* Typography */
   --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
   --font-display:
     var(--font-bricolage), var(--font-figtree), system-ui, sans-serif;
   --font-document:
     var(--font-source-sans), "Source Sans 3", ui-sans-serif, system-ui,
     sans-serif;
+
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.65;
+  --text-subhead: 1.25rem;
+  --text-subhead--line-height: 1.1;
+  --text-meta: 0.9375rem;
+  --text-meta--line-height: 1.65;
+  --text-label: 0.875rem;
+  --text-label--line-height: 1.65;
+  --text-badge: 0.8125rem;
+  --text-badge--line-height: 1.4;
+
+  --leading-heading: 1.1;
+  --leading-control: 1.2;
+  --leading-body: 1.65;
+
+  --font-weight-nav: 550;
+  --font-weight-semi: 650;
+
+  --tracking-display: -0.025em;
+  --tracking-subhead: -0.02em;
+
+  /* Radii */
+  --radius-control: var(--radius-control);
+  --radius-tile: var(--radius-tile);
+  --radius-panel: var(--radius-panel);
+
+  /* Layout & Spacing */
+  --container-page: 64rem;
+  --container-reading: 42rem;
+  --container-skills: 48rem;
+  --spacing-rail: var(--rail);
+  --spacing-topbar: var(--topbar);
+  --spacing-gutter: clamp(1.25rem, 5vw, 3.5rem);
+  --spacing-panel: clamp(1.25rem, 3vw, 1.75rem);
+  --spacing-section: clamp(3rem, 7vw, 5rem);
+  --spacing-section-head: clamp(1.75rem, 4vw, 2.75rem);
+  --spacing-btn-x: 1.15rem;
 }
 
 @layer base {
@@ -165,8 +210,9 @@
   }
 }
 
+/* Print-only white-paper surface for standalone printable documents (CV, letters, Forem report). */
 @media print {
-  body {
+  body.print-document {
     background: white;
     color: #111111;
     -webkit-print-color-adjust: exact;

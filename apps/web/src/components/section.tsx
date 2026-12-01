@@ -19,10 +19,10 @@ export function Section({
       id={id}
       aria-labelledby={`${id}-title`}
       tabIndex={-1}
-      className="py-[clamp(3rem,7vw,5rem)]"
+      className="py-section"
     >
       <div className={containerPage}>
-        <header className="mb-[clamp(1.75rem,4vw,2.75rem)] flex items-center gap-3.5">
+        <header className="mb-section-head flex items-center gap-3.5">
           <span
             className="grid size-11 shrink-0 place-items-center rounded-tile bg-accent-soft text-accent [&_svg]:size-6"
             aria-hidden="true"

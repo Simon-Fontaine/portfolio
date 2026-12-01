@@ -40,7 +40,7 @@ export function Dialog({
         if (e.target === e.currentTarget) onClose();
       }}
       className={cn(
-        "m-auto w-[min(38rem,calc(100vw-2rem))] max-w-none rounded-panel border-2 border-border bg-background p-0 text-foreground shadow-xl backdrop:bg-[oklch(0.15_0.01_55/0.45)] backdrop:backdrop-blur-[2px]",
+        "m-auto w-[min(38rem,calc(100vw-2rem))] max-w-none rounded-panel border-2 border-border bg-background p-0 text-foreground shadow-xl backdrop:bg-backdrop backdrop:backdrop-blur-[2px]",
         className,
       )}
     >

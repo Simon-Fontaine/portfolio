@@ -40,7 +40,7 @@ export function Th({
   return (
     <th
       className={cn(
-        "border-b-2 border-border bg-surface px-3 py-2.5 text-left text-xs font-[650] whitespace-nowrap text-muted-foreground",
+        "border-b-2 border-border bg-surface px-3 py-2.5 text-left text-xs font-semi whitespace-nowrap text-muted-foreground",
         className,
       )}
       {...props}
