@@ -7,7 +7,11 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/*.md", "!src/content/profile.json"]
+    "includes": [
+      "**",
+      "!**/*.md",
+      "!src/content/profile.json"
+    ]
   },
   "formatter": {
     "enabled": true,
@@ -23,6 +27,12 @@
       },
       "style": {
         "noDescendingSpecificity": "off"
+      },
+      "a11y": {
+        "noAutofocus": "off"
+      },
+      "performance": {
+        "useDomNodeTextContent": "off"
       }
     },
     "domains": {

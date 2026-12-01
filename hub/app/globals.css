@@ -1,0 +1,465 @@
+@import "tailwindcss" source("../");
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ── Design system ─────────────────────────────────────────────────────────
+   Warm paper, ink, one accent (the portfolio's, quieter). Only the semantic
+   colours below exist: the default palette is switched off so nothing else
+   can creep in. Spacing follows Tailwind's 4 px grid (used as 1, 2, 3, 4, 6,
+   8, 12). Controls are 8 px round, cards 12 px. Motion: 150 ms for colour,
+   200 ms for things that appear. */
+:root {
+  --bg: oklch(0.982 0.005 85);
+  --surface: oklch(1 0 0);
+  --sunken: oklch(0.962 0.007 85);
+  --hover: oklch(0.944 0.009 85);
+  --line: oklch(0.905 0.009 85);
+  --line-strong: oklch(0.83 0.012 80);
+  --ink: oklch(0.235 0.012 60);
+  --ink-2: oklch(0.47 0.013 60);
+  --ink-3: oklch(0.6 0.011 65);
+  --accent: oklch(0.555 0.16 39);
+  --accent-hover: oklch(0.5 0.155 39);
+  --accent-ink: oklch(0.99 0.005 85);
+  --accent-soft: oklch(0.955 0.03 45);
+  --accent-line: oklch(0.84 0.08 42);
+  --blue: oklch(0.5 0.13 255);
+  --blue-soft: oklch(0.955 0.022 250);
+  --violet: oklch(0.5 0.15 300);
+  --violet-soft: oklch(0.955 0.025 300);
+  --amber: oklch(0.55 0.12 65);
+  --amber-soft: oklch(0.96 0.045 85);
+  --green: oklch(0.5 0.12 155);
+  --green-soft: oklch(0.955 0.035 155);
+  --red: oklch(0.53 0.18 27);
+  --red-soft: oklch(0.955 0.025 25);
+  --desk: oklch(0.93 0.008 80);
+  --shadow-rgb: 40 28 12;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: oklch(0.19 0.006 60);
+  --surface: oklch(0.222 0.007 60);
+  --sunken: oklch(0.168 0.006 60);
+  --hover: oklch(0.265 0.008 60);
+  --line: oklch(0.295 0.008 60);
+  --line-strong: oklch(0.37 0.01 60);
+  --ink: oklch(0.93 0.008 85);
+  --ink-2: oklch(0.73 0.01 75);
+  --ink-3: oklch(0.57 0.01 70);
+  --accent: oklch(0.75 0.13 50);
+  --accent-hover: oklch(0.81 0.12 54);
+  --accent-ink: oklch(0.2 0.02 50);
+  --accent-soft: oklch(0.3 0.05 45);
+  --accent-line: oklch(0.47 0.1 45);
+  --blue: oklch(0.77 0.1 250);
+  --blue-soft: oklch(0.29 0.04 250);
+  --violet: oklch(0.77 0.11 300);
+  --violet-soft: oklch(0.29 0.045 300);
+  --amber: oklch(0.82 0.11 80);
+  --amber-soft: oklch(0.3 0.045 75);
+  --green: oklch(0.77 0.11 155);
+  --green-soft: oklch(0.29 0.04 155);
+  --red: oklch(0.74 0.14 25);
+  --red-soft: oklch(0.3 0.06 25);
+  --desk: oklch(0.15 0.005 60);
+  --shadow-rgb: 0 0 0;
+  color-scheme: dark;
+}
+
+@theme {
+  --color-*: initial;
+  --font-*: initial;
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    "Bricolage Grotesque Variable", "Figtree Variable", system-ui, sans-serif;
+  --font-doc: "Source Sans 3", "Segoe UI", Arial, sans-serif;
+
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.375rem;
+  --text-md: 0.9375rem;
+  --text-md--line-height: 1.5rem;
+  --text-lg: 1.0625rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.625rem;
+  --text-2xl--line-height: 2rem;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-in: fade-in 200ms var(--ease-out);
+  --animate-pop: pop-in 200ms var(--ease-out);
+  --animate-toast: toast-in 240ms var(--ease-out);
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.98);
+    }
+  }
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-hover: var(--hover);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-line: var(--accent-line);
+  --color-blue: var(--blue);
+  --color-blue-soft: var(--blue-soft);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --color-green: var(--green);
+  --color-green-soft: var(--green-soft);
+  --color-red: var(--red);
+  --color-red-soft: var(--red-soft);
+  --color-desk: var(--desk);
+  --color-paper: #fff;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --shadow-sm: 0 1px 2px rgb(var(--shadow-rgb) / 0.06);
+  --shadow-md:
+    0 6px 20px -6px rgb(var(--shadow-rgb) / 0.16),
+    0 1px 3px rgb(var(--shadow-rgb) / 0.08);
+  --shadow-lg:
+    0 18px 48px -12px rgb(var(--shadow-rgb) / 0.3),
+    0 2px 6px rgb(var(--shadow-rgb) / 0.08);
+  --shadow-paper:
+    0 1px 2px rgb(var(--shadow-rgb) / 0.08),
+    0 10px 30px -8px rgb(var(--shadow-rgb) / 0.18);
+}
+
+@layer base {
+  * {
+    border-color: var(--line);
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  button,
+  [role="button"],
+  summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--accent) 22%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--ink-3);
+  }
+  dialog::backdrop {
+    background: rgb(var(--shadow-rgb) / 0.32);
+  }
+  dialog[open] {
+    animation: var(--animate-pop);
+  }
+  [popover] {
+    margin: 0;
+    inset: auto;
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+}
+
+/* ── Documents (A4) ─────────────────────────────────────────────────────────
+   The same markup is edited on screen and printed by Chrome, so what you see
+   is what is sent. Sizes are in points, as in print. No ligatures and no
+   hyphenation: applicant tracking systems read the text as written. */
+@layer components {
+  .paper {
+    position: relative;
+    box-sizing: border-box;
+    width: 210mm;
+    height: 297mm;
+    background: #fff;
+    color: #111;
+    font-family: var(--font-doc);
+    font-variant-ligatures: none;
+    font-feature-settings:
+      "liga" 0,
+      "clig" 0,
+      "dlig" 0;
+    font-kerning: normal;
+    hyphens: manual;
+    overflow-wrap: normal;
+    word-break: normal;
+    text-wrap: wrap;
+    -webkit-font-smoothing: antialiased;
+  }
+  .paper p,
+  .paper li,
+  .paper div {
+    text-wrap: wrap;
+  }
+  .paper a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .paper-cv {
+    --pt: 28pt;
+    --pb: 18pt;
+    --px: 38pt;
+    padding: var(--pt) var(--px) var(--pb);
+    font-size: 9.3pt;
+    line-height: 1.26;
+  }
+  .paper-letter {
+    --pt: 36pt;
+    --pb: 36pt;
+    --px: 56pt;
+    padding: var(--pt) var(--px) var(--pb);
+    font-size: 10.4pt;
+    line-height: 1.38;
+  }
+
+  .doc-name {
+    font-size: 21pt;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  .doc-headline {
+    margin-top: 2pt;
+    font-size: 11pt;
+    color: #444;
+  }
+  .doc-contacts {
+    margin-top: 6pt;
+    font-size: 9pt;
+    line-height: 1.3;
+  }
+  .doc-contacts > div + div {
+    margin-top: 1pt;
+  }
+  .doc-sep {
+    margin-inline: 5pt;
+    color: #444;
+  }
+
+  .cv-section {
+    margin-top: 8pt;
+  }
+  .cv-section-title {
+    font-size: 9.8pt;
+    font-weight: 700;
+    letter-spacing: 0.5pt;
+    text-transform: uppercase;
+    padding-bottom: 1.5pt;
+    margin-bottom: 4.5pt;
+    border-bottom: 0.8pt solid #111;
+    break-after: avoid;
+  }
+  .cv-entry {
+    margin-bottom: 5pt;
+    break-inside: avoid;
+  }
+  .cv-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12pt;
+  }
+  .cv-title {
+    font-size: 10.2pt;
+    font-weight: 700;
+  }
+  .cv-note,
+  .cv-subtitle {
+    font-style: italic;
+  }
+  .cv-aside {
+    color: #444;
+    text-align: right;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .cv-tech {
+    font-style: italic;
+    color: #444;
+  }
+  .cv-summary {
+    margin-top: 1.5pt;
+  }
+  .cv-bullets {
+    margin-top: 1.5pt;
+  }
+  .cv-bullet {
+    display: flex;
+    margin-top: 0.6pt;
+  }
+  .cv-bullet-mark {
+    width: 9pt;
+    padding-left: 1pt;
+    flex-shrink: 0;
+  }
+  .cv-line {
+    margin-bottom: 1.4pt;
+  }
+  .cv-label {
+    font-weight: 700;
+  }
+
+  .letter-meta {
+    margin-top: 30pt;
+    display: flex;
+    justify-content: space-between;
+    gap: 24pt;
+  }
+  .letter-recipient {
+    white-space: pre-line;
+  }
+  .letter-subject {
+    margin-top: 22pt;
+    font-weight: 700;
+  }
+  .letter-greeting {
+    margin-top: 18pt;
+  }
+  .letter-paragraph {
+    margin-top: 9pt;
+  }
+  .letter-closing {
+    margin-top: 14pt;
+  }
+  .letter-signature {
+    margin-top: 22pt;
+    font-weight: 700;
+  }
+
+  /* Editing on the page: outlines never change the layout. */
+  .editable {
+    border-radius: 2px;
+    outline: 1px solid transparent;
+    outline-offset: 1pt;
+    transition:
+      outline-color 150ms,
+      background-color 150ms;
+    cursor: text;
+  }
+  .editable:hover {
+    background: rgb(205 85 40 / 0.06);
+  }
+  .editable:focus {
+    outline-color: rgb(205 85 40 / 0.55);
+    background: rgb(205 85 40 / 0.04);
+  }
+  .editable:empty::before {
+    content: attr(data-placeholder);
+    color: #9a948c;
+    font-style: italic;
+  }
+  [data-block].is-highlighted {
+    background: rgb(205 85 40 / 0.07);
+    box-shadow: 0 0 0 3pt rgb(205 85 40 / 0.07);
+    border-radius: 2pt;
+  }
+  /* A text adapted for this document only (never printed: edit mode). */
+  .editable.is-adapted {
+    text-decoration: underline dotted rgb(205 85 40 / 0.75);
+    text-decoration-thickness: 1.2px;
+    text-underline-offset: 2.5pt;
+  }
+}
+
+/* ── Printing ──────────────────────────────────────────────────────────────
+   Margins move from the paper to the page, so a CV that overflows continues
+   on a second page with proper margins. */
+@page cv {
+  size: A4;
+  margin: 28pt 38pt 18pt;
+}
+@page letter {
+  size: A4;
+  margin: 36pt 56pt;
+}
+@page report {
+  size: A4 landscape;
+  margin: 12mm 12mm 14mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #fff;
+  }
+  .paper {
+    width: auto;
+    height: auto;
+    padding: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .paper-cv {
+    page: cv;
+  }
+  .paper-letter {
+    page: letter;
+  }
+  .report {
+    page: report;
+  }
+}

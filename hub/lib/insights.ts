@@ -1,0 +1,158 @@
+/** What needs attention, derived from the data (nothing here is stored). */
+import { addDays, daysBetween, endOf, sortKey, startOf, today } from "./dates";
+import {
+  type Activity,
+  type AppEvent,
+  type Application,
+  openStatuses,
+  outcomeExpected,
+  type Store,
+} from "./types";
+import { eventInfo } from "./vocab";
+
+/** The most recent dated thing that happened: the date sent or an event. */
+export function lastNews(application: Application, ref = today()) {
+  const dates = [
+    application.appliedOn,
+    ...application.events
+      .filter((e) => e.kind !== "note" || e.note)
+      .map((e) => e.date),
+  ]
+    .filter((d) => d && startOf(d) <= ref)
+    .sort((a, b) => sortKey(b).localeCompare(sortKey(a)));
+  return dates[0] ?? "";
+}
+
+export function lastEvent(
+  application: Application,
+  ref = today(),
+): AppEvent | undefined {
+  return [...application.events]
+    .filter((e) => startOf(e.date) <= ref)
+    .sort((a, b) => sortKey(b.date).localeCompare(sortKey(a.date)))[0];
+}
+
+export function sortedEvents(application: Application) {
+  return [...application.events].sort(
+    (a, b) =>
+      sortKey(a.date).localeCompare(sortKey(b.date)) ||
+      a.time.localeCompare(b.time),
+  );
+}
+
+export interface Upcoming {
+  date: string;
+  time: string;
+  place: string;
+  title: string;
+  subtitle: string;
+  href: string;
+}
+
+export interface Quiet {
+  application: Application;
+  since: string;
+  days: number;
+}
+
+export function isDue(date: string, ref = today()) {
+  if (!date) return false;
+  // A month ("2026-12") is due from its first day; a day, three days ahead.
+  return /^~?\d{4}-\d{2}-\d{2}$/.test(date)
+    ? startOf(date) <= addDays(ref, 3)
+    : startOf(date) <= ref;
+}
+
+export function needsOutcome(activity: Activity, ref = today()) {
+  return (
+    outcomeExpected.includes(activity.kind) &&
+    !activity.outcome.trim() &&
+    endOf(activity.date) < ref
+  );
+}
+
+export function attention(store: Store, ref = today()) {
+  const upcoming: Upcoming[] = [];
+  for (const application of store.applications)
+    for (const event of application.events)
+      if (eventInfo[event.kind].scheduled && startOf(event.date) >= ref)
+        upcoming.push({
+          date: event.date,
+          time: event.time,
+          place: event.place,
+          title: `${eventInfo[event.kind].label} · ${application.company}`,
+          subtitle: event.note || application.position,
+          href: `/candidatures/${application.id}`,
+        });
+  for (const activity of store.activities)
+    if (activity.date && startOf(activity.date) >= ref)
+      upcoming.push({
+        date: activity.date,
+        time: activity.time,
+        place: activity.place,
+        title: activity.title,
+        subtitle: activity.organisation,
+        href: `/demarches#${activity.id}`,
+      });
+  upcoming.sort(
+    (a, b) =>
+      sortKey(a.date).localeCompare(sortKey(b.date)) ||
+      a.time.localeCompare(b.time),
+  );
+
+  const open = store.applications.filter((a) =>
+    openStatuses.includes(a.status),
+  );
+  const due = open
+    .filter((a) => a.next && isDue(a.next.date, ref))
+    .sort((a, b) =>
+      sortKey(a.next?.date ?? "").localeCompare(sortKey(b.next?.date ?? "")),
+    );
+
+  const quiet: Quiet[] = open
+    .filter((a) => a.status === "sent" && !due.includes(a))
+    .map((a) => {
+      const since = lastNews(a, ref);
+      return {
+        application: a,
+        since,
+        days: since ? daysBetween(startOf(since), ref) : 0,
+      };
+    })
+    .filter((q) => q.since && q.days >= store.settings.staleDays)
+    .sort((a, b) => b.days - a.days);
+
+  const toComplete = store.activities
+    .filter((a) => needsOutcome(a, ref))
+    .sort((a, b) => sortKey(a.date).localeCompare(sortKey(b.date)));
+
+  const preparing = store.applications
+    .filter((a) => a.status === "preparing")
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+  return { upcoming, due, quiet, toComplete, preparing };
+}
+
+export function attentionCount(store: Store) {
+  const a = attention(store);
+  return (
+    a.due.length +
+    a.quiet.length +
+    a.toComplete.length +
+    a.upcoming.filter((u) => daysBetween(today(), startOf(u.date)) <= 7).length
+  );
+}
+
+/** Applications sent and activities done in the current month. */
+export function thisMonth(store: Store, ref = today()) {
+  const month = ref.slice(0, 7);
+  return {
+    sent: store.applications.filter((a) =>
+      a.appliedOn.replace("~", "").startsWith(month),
+    ).length,
+    activities: store.activities.filter(
+      (a) =>
+        a.date.replace("~", "").startsWith(month) && startOf(a.date) <= ref,
+    ).length,
+  };
+}
