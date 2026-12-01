@@ -8,7 +8,10 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { openHubDb, openInMemoryHubDb, resolveHubDataDir } from "../db/client";
 import { migrateV1Data } from "../services/migrate-v1";
-import { importOriginalsFromDir } from "../services/originals";
+import {
+  formatOriginalsImportReport,
+  importOriginalsFromDir,
+} from "../services/originals";
 
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
@@ -41,21 +44,7 @@ try {
       dryRun,
       sourceLabel: originalsSourceLabel,
     });
-    console.log(
-      `\n=== Originals Import (${dryRun ? "DRY RUN — no writes" : "COMMITTED"}) ===`,
-    );
-    console.log(`Directory: ${origReport.originalsDir}`);
-    console.log(
-      `Matched: ${origReport.matched.length} (attach=${origReport.attachedCount}, skipped=${origReport.skippedAlreadyAttached}, missingCleared=${origReport.missingPlaceholdersCleared})`,
-    );
-    for (const item of origReport.matched) {
-      console.log(
-        `  ${item.action === "attach" ? "+" : "="} [${item.subfolder} → app #${item.applicationLegacyId ?? item.applicationId} ${item.companyName}] ${item.kind}: ${item.filename} (${item.sizeBytes} B, sha256=${item.sha256.slice(0, 12)})`,
-      );
-    }
-    for (const bad of origReport.unmatchedFolders) {
-      console.log(`  ⚠ unmatched folder ${bad.subfolder}: ${bad.reason}`);
-    }
+    console.log(`\n${formatOriginalsImportReport(origReport)}`);
   } else {
     const report = migrateV1Data(ctx, {
       dryRun,
@@ -81,18 +70,7 @@ try {
     }
 
     if (report.originalsImport) {
-      const oi = report.originalsImport;
-      console.log(
-        `\nOriginals dir matched: ${oi.matched.length} (attach=${oi.attachedCount}, skipped=${oi.skippedAlreadyAttached}, missingCleared=${oi.missingPlaceholdersCleared})`,
-      );
-      for (const item of oi.matched) {
-        console.log(
-          `  ${item.action === "attach" ? "+" : "="} [${item.subfolder} → app #${item.applicationLegacyId ?? item.applicationId}] ${item.kind}: ${item.filename} (${item.sizeBytes} B)`,
-        );
-      }
-      for (const bad of oi.unmatchedFolders) {
-        console.log(`  ⚠ unmatched folder ${bad.subfolder}: ${bad.reason}`);
-      }
+      console.log(`\n${formatOriginalsImportReport(report.originalsImport)}`);
     }
   }
 } finally {

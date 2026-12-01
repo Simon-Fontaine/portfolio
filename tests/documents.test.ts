@@ -47,6 +47,13 @@ import {
 import { getPdfBrowser } from "@portfolio/documents/pdf/browser";
 import { readCvStamp } from "@portfolio/documents/pdf/stamp";
 import {
+  clearDocumentCssMemoryCache,
+  computeDocumentTailwindInputHash,
+  getDocumentFontsCss,
+  getDocumentTailwindCompileCount,
+  getDocumentTailwindCss,
+} from "@portfolio/documents/pdf/styles";
+import {
   CV_PAGE_CSS,
   CvTemplate,
   computePageFit,
@@ -895,6 +902,28 @@ describe("repository hygiene", () => {
       }
     });
     assert.deepEqual(offenders, []);
+  });
+
+  test("document Tailwind CSS and fonts are cached by input hash across memory clears without recompiling PostCSS", async () => {
+    const hash1 = computeDocumentTailwindInputHash();
+    assert.match(hash1, /^[a-f0-9]{64}$/);
+    const css1 = await getDocumentTailwindCss();
+    assert.ok(css1.length > 1000);
+    const compilesAfterFirst = getDocumentTailwindCompileCount();
+
+    // Repeated in-process call hits memory cache (0 extra PostCSS compiles).
+    const css2 = await getDocumentTailwindCss();
+    assert.equal(css2, css1);
+    assert.equal(getDocumentTailwindCompileCount(), compilesAfterFirst);
+
+    // Clearing in-memory cache still hits the input-hash disk cache (0 extra PostCSS compiles).
+    clearDocumentCssMemoryCache();
+    const css3 = await getDocumentTailwindCss();
+    assert.equal(css3, css1);
+    assert.equal(getDocumentTailwindCompileCount(), compilesAfterFirst);
+
+    const fonts = getDocumentFontsCss();
+    assert.ok(fonts.includes('font-family: "Source Sans 3"'));
   });
 
   test("the website and the generator do not import each other", () => {

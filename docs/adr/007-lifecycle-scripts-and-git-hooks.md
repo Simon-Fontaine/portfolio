@@ -17,6 +17,7 @@ Keep `ignore-scripts=true` in `.npmrc`, and restore automatic, zero-friction Git
 1. `scripts/setup-hooks.mjs` is fast and idempotent: when `.git` exists and `git config --local --get core.hooksPath` is not already `.githooks`, it sets `core.hooksPath` to `.githooks`. Otherwise it exits immediately without writing.
 2. Every common developer entrypoint (`npm run dev`, `npm run web`, `npm run hub`, `npm run cv`, `npm run check`, `npm run format`, and `npm run prepare`) invokes `node scripts/setup-hooks.mjs` first. The first command run after `git clone && npm ci` configures `.githooks` automatically.
 3. `.githooks/pre-commit` enforces freshness rather than silently rewriting files mid-commit: when CV input files are staged, it runs `npm run cv:check` and verifies that `apps/web/public/cv/Simon_Fontaine_CV_{FR,EN}.pdf` and `packages/documents/cv-stamp.json` have no unstaged drift, blocking the commit with an actionable message if stale.
+4. As a CI backstop (in case commits bypass hooks with `--no-verify` or hooks were not yet installed), the `verify` job in `.github/workflows/quality.yml` also runs `npm run cv:check` directly.
 
 ## Alternatives Considered
 

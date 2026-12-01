@@ -17,7 +17,6 @@
     "cv": "node scripts/setup-hooks.mjs && tsx packages/documents/src/cli.ts publish",
     "cv:check": "tsx packages/documents/src/cli.ts check",
     "doc": "tsx packages/documents/src/cli.ts",
-    "doc:compare": "tsx packages/documents/src/compare.ts",
     "lint": "biome check",
     "format": "node scripts/setup-hooks.mjs && biome check --write",
     "typecheck": "npm -w @portfolio/web run typecheck && npm -w @portfolio/hub run typecheck && tsc --noEmit",
@@ -30,9 +29,6 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "^2.6.7",
-    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
-    "@fontsource-variable/figtree": "^5.3.0",
-    "@fontsource/bricolage-grotesque": "^5.3.0",
     "@fontsource/source-sans-3": "^5.3.1",
     "@playwright/test": "1.59.1",
     "@tailwindcss/postcss": "^4.3.5",

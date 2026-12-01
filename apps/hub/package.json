@@ -10,7 +10,6 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
-    "@getpapillon/papicons": "^0.2.3",
     "@portfolio/content": "*",
     "@portfolio/core": "*",
     "@portfolio/documents": "*",

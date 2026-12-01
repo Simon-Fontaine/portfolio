@@ -24,6 +24,7 @@ npm run dev        # starts public portfolio (http://localhost:3000) + local hub
 | `npm run web` | Start only the public portfolio (`apps/web`) |
 | `npm run hub` | Start only the local job-hunting platform (`apps/hub`) |
 | `npm run cv` | Regenerate deterministic public CVs in `apps/web/public/cv/` (no phone number) |
+| `npm run cv:check` | Verify committed public CVs match current inputs (used by pre-commit hook and CI) |
 | `npm run doc -- all` | Generate every CV variant and cover letter into `out/` (with `CV_PHONE` from `.env.local`) |
 | `npm run build` | Build the public portfolio (`apps/web`) for Vercel |
 | `npm -w @portfolio/hub run build` | Build the local hub (`apps/hub`) |
@@ -51,6 +52,7 @@ packages/
   core/       SQLite + Drizzle schema & migrations, accent-insensitive FTS5 search, Belgian fuzzy dates,
               offer URL scraper, email (.eml/.msg) parser, Forem report/XLSX/Proof Bundle ZIP, backups.
 docs/adr/     Architecture Decision Records (001–007).
+docs/HANDOFF.md  Reviewer handoff guide (architecture, data model, provenance, security, commands).
 private/      Local-only private data (SQLite DB, attachments, backups, letters) — git-ignored.
 out/          Generated PDFs & comparison reports — git-ignored.
 tests/        Unit, boundary, document, core, visual (Docker Linux), and Hub E2E tests.
@@ -131,30 +133,38 @@ successful backup is older than 7 days.
 **Importing historical originals from disk:**
 
 ```sh
-npx tsx packages/core/src/cli/migrate-v1.ts --originals-dir /path/to/originals
+# Preview matching, provenance transitions, and SHA-256 without writing anything:
+npx tsx packages/core/src/cli/migrate-v1.ts --originals-only --originals-dir /path/to/originals --dry-run
+
+# Commit authentic originals into SQLite and files/sent/:
+npx tsx packages/core/src/cli/migrate-v1.ts --originals-only --originals-dir /path/to/originals --source "Outlook & Portals"
 ```
 
-Place authentic sent files inside per-application subfolders (e.g.
-`easi-2026-09/`, `metech-2026-10/`, `nn-2026-11/`) to attach them as verified
-`original` documents alongside any reconstructed renders.
+Place authentic sent files inside per-application subfolders prefixed with the
+application ID (e.g. `02-easi/`, `04-metech/`, `10-nn/`) to attach them as
+verified `original` documents alongside any reconstructed renders.
 
 ## Quality, testing & deployment
 
 - **Unit & integration tests:** `npm run check` runs Biome, TypeScript across all
   workspaces, workspace boundary checks, content validation, PDF structure/ATS/stress
-  tests, and SQLite/migration/backup/Forem core tests.
+  tests, and SQLite/migration/backup/Forem/security core tests. CI `verify` also runs
+  `npm run cv:check` directly so stale public CVs always fail the build.
 - **Visual regression & accessibility (`apps/web`):** `npm run test:visual` runs 41
   canonical Linux visual snapshots (desktop, tablet, mobile, dark/light, privacy,
   404, open menu, focus states, print media) plus 8 axe WCAG A/AA checks inside
   Docker (`mcr.microsoft.com/playwright:v1.59.1-noble`). See
-  [docs/adr/006-visual-snapshots-linux-docker.md](docs/adr/006-visual-snapshots-linux-docker.md).
-- **Hub E2E suite (`apps/hub`):** `npm run test:e2e` runs end-to-end Playwright tests
+  [docs/adr/006-visual-regression-ci-strategy.md](docs/adr/006-visual-regression-ci-strategy.md).
+- **Hub E2E suite (`apps/hub`):** `npm run test:e2e` runs 10 end-to-end Playwright tests
   against an isolated temp `HUB_DATA_DIR` covering bilingual switching, WYSIWYG A4
   studios, atomic Mark as Applied + PDF download, timeline + Undo, `.eml` import,
-  stale triage, Forem PDF/XLSX/Proof Bundle ZIP, and full ZIP backup restore.
+  stale triage, Forem PDF/XLSX/Proof Bundle ZIP, untrusted HTML `<iframe sandbox>`
+  isolation, and full ZIP backup restore into an empty data directory.
 - **Deployment (Vercel):** configured via [vercel.json](vercel.json) to build and
   deploy `apps/web` exclusively (`npm run build`), with zero private code or browser
   dependencies.
+- **Reviewer handoff:** see [docs/HANDOFF.md](docs/HANDOFF.md) for the complete
+  architecture, data model, provenance rules, security controls, and review checklist.
 
 Fonts: [Bricolage Grotesque](https://github.com/ateliertriay/bricolage),
 [Figtree](https://github.com/erikdkennedy/figtree), and

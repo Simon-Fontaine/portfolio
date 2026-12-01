@@ -15,6 +15,7 @@
 # Local files
 /private
 .env*
+!.env.example
 .vercel
 .claude/
 .DS_Store

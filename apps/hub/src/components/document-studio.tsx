@@ -195,7 +195,14 @@ export function DocumentStudio({
   ]);
 
   const handleFitChange = useCallback((nextFit: PageFitState) => {
-    setFit(nextFit);
+    setFit((prev) =>
+      prev &&
+      prev.fitsOnePage === nextFit.fitsOnePage &&
+      prev.overflowPx === nextFit.overflowPx &&
+      prev.contentHeightPx === nextFit.contentHeightPx
+        ? prev
+        : nextFit,
+    );
   }, []);
 
   function buildContentJson(): string {

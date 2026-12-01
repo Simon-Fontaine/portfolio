@@ -51,14 +51,50 @@ export interface EmailApplicationSuggestion {
 }
 
 export function classifyDocumentFilename(filename: string): AttachmentKind {
-  const lower = stripDiacritics(filename).toLowerCase();
-  if (/(eval|evaluation|stage)/.test(lower)) return "internship_eval";
+  const base = stripDiacritics(filename.replace(/\.[^.]+$/, ""));
+  // Split camelCase, acronym boundaries, digit transitions, and punctuation into tokens
+  // so legacy or alternative names like `Simon_Fontaine_CL_MeTech.pdf`, `CoverLetter.pdf`,
+  // `CurriculumVitae2026.pdf`, or `Simon_Fontaine_Evaluation_Stage_3D-Side.pdf` all match.
+  const tokenized = base
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .replace(/([a-zA-Z])(\d)/g, "$1 $2")
+    .replace(/(\d)([a-zA-Z])/g, "$1 $2")
+    .toLowerCase();
+  const tokens = tokenized.split(/[^a-z0-9]+/).filter(Boolean);
+  const hasToken = (set: Set<string>) => tokens.some((t) => set.has(t));
+
+  const evalTokens = new Set([
+    "eval",
+    "evaluation",
+    "evaluations",
+    "appreciation",
+    "bilan",
+    "feedback",
+  ]);
+  const letterTokens = new Set([
+    "lm",
+    "cl",
+    "lettre",
+    "letter",
+    "motivation",
+    "motiv",
+    "cover",
+    "coverletter",
+    "candidature",
+  ]);
+  const cvTokens = new Set(["cv", "resume", "curriculum", "vitae"]);
+
+  if (hasToken(evalTokens)) return "internship_eval";
   if (
-    /(^|[_\-\s])(lm|cl|lettre|letter|motivation|cover)([_\-\s.]|$)/.test(lower)
+    tokens.includes("stage") &&
+    !hasToken(cvTokens) &&
+    !hasToken(letterTokens)
   ) {
-    return "letter";
+    return "internship_eval";
   }
-  if (/(^|[_\-\s])(cv|resume)([_\-\s.]|$)/.test(lower)) return "cv";
+  if (hasToken(letterTokens)) return "letter";
+  if (hasToken(cvTokens)) return "cv";
   return "other";
 }
 

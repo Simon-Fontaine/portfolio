@@ -19,6 +19,7 @@ import {
   buildForemProofBundleZip,
   buildForemReport,
   buildForemXlsx,
+  classifyDocumentFilename,
   convertActivityToApplication,
   createActivity,
   createApplication,
@@ -33,6 +34,7 @@ import {
   exportZipBackup,
   fetchOfferMetadata,
   formatFuzzyDate,
+  formatOriginalsImportReport,
   getApplicationDetail,
   getBackupHealth,
   getDashboardTriage,
@@ -1434,5 +1436,235 @@ describe("core: security hardening (HTML sanitization, path safety, ZIP bombs, u
       },
     );
     assert.equal(hugeResult, null);
+  });
+
+  test("originals-dir dry-run reports exact mapping/provenance/SHA-256 without writes, handles multiple files of the same kind, and matches alternative filenames", () => {
+    // 1. Flexible filename classification (legacy & non-current naming)
+    assert.equal(
+      classifyDocumentFilename("Simon_Fontaine_CL_MeTech.pdf"),
+      "letter",
+    );
+    assert.equal(classifyDocumentFilename("CoverLetter_MeTech.pdf"), "letter");
+    assert.equal(
+      classifyDocumentFilename("LettreDeMotivation_RTBF.pdf"),
+      "letter",
+    );
+    assert.equal(classifyDocumentFilename("CurriculumVitae2026.pdf"), "cv");
+    assert.equal(classifyDocumentFilename("SimonFontaineCV2026.pdf"), "cv");
+    assert.equal(classifyDocumentFilename("CV_Stage_2025.pdf"), "cv");
+    assert.equal(
+      classifyDocumentFilename("Simon_Fontaine_Eval_Stage.pdf"),
+      "internship_eval",
+    );
+    assert.equal(
+      classifyDocumentFilename("Simon_Fontaine_Evaluation_Stage_3D-Side.pdf"),
+      "internship_eval",
+    );
+    assert.equal(classifyDocumentFilename("Diplome_Bachelier.pdf"), "other");
+
+    const dataDir = mkdtempSync(path.join(tmpdir(), "portfolio-originals-"));
+    const originalsRoot = path.join(dataDir, "originals-source");
+    const ctx = openHubDb(dataDir);
+    try {
+      // Seed 2 Accent Jobs apps (for ambiguity check) + 1 MeTech app with
+      // reconstructed CV/letter and a missing internship_eval placeholder.
+      const metech = createApplication(ctx, {
+        companyName: "MeTech",
+        position: "Junior Developer on Z",
+        date: "2026-10-14",
+        status: "sent",
+        language: "fr",
+      });
+      createApplication(ctx, {
+        companyName: "Accent Jobs",
+        position: "Dev Web 1",
+        date: "2026-09-26",
+        status: "sent",
+      });
+      createApplication(ctx, {
+        companyName: "Accent Jobs",
+        position: "Dev Web 2",
+        date: "2026-10-27",
+        status: "sent",
+      });
+
+      const reconstructedCv = createDocument(ctx, {
+        applicationId: metech.id,
+        kind: "cv",
+        lang: "fr",
+        title: "Simon_Fontaine_CV_FR",
+        contentJson: "{}",
+      });
+      const reconstructedLetter = createDocument(ctx, {
+        applicationId: metech.id,
+        kind: "letter",
+        lang: "fr",
+        title: "Simon_Fontaine_LM_MeTech",
+        contentJson: "{}",
+      });
+
+      // Mark those baseline docs reconstructed and seed a missing internship_eval placeholder.
+      ctx.sqlite
+        .prepare(
+          `UPDATE documents SET provenance = 'reconstructed', locked = 1 WHERE id IN (?, ?)`,
+        )
+        .run(reconstructedCv.id, reconstructedLetter.id);
+      ctx.sqlite
+        .prepare(
+          `INSERT INTO sent_attachments (application_id, document_id, label, kind, provenance, sent_at, created_at)
+           VALUES (?, ?, 'Simon_Fontaine_CV_FR.pdf', 'cv', 'reconstructed', '2026-10-14', '2026-10-14T00:00:00Z'),
+                  (?, ?, 'Simon_Fontaine_LM_MeTech.pdf', 'letter', 'reconstructed', '2026-10-14', '2026-10-14T00:00:00Z'),
+                  (?, NULL, 'Évaluation de stage 3D-Side', 'internship_eval', 'missing', '2026-10-14', '2026-10-14T00:00:00Z')`,
+        )
+        .run(
+          metech.id,
+          reconstructedCv.id,
+          metech.id,
+          reconstructedLetter.id,
+          metech.id,
+        );
+
+      // Prepare subfolder with:
+      // - legacy cover letter name (`Simon_Fontaine_CL_MeTech.pdf`)
+      // - TWO files of the same kind (`cv`: 2 distinct versions + 1 duplicate copy)
+      // - TWO files of the same kind (`internship_eval`: first replaces missing, second inserts)
+      // - plus an ambiguous folder `accent-jobs/` without ID prefix
+      const metechDir = path.join(originalsRoot, `${metech.id}-metech`);
+      mkdirSync(metechDir, { recursive: true });
+      mkdirSync(path.join(originalsRoot, "accent-jobs"), { recursive: true });
+      writeFileSync(
+        path.join(metechDir, "Simon_Fontaine_CL_MeTech.pdf"),
+        Buffer.from("%PDF-1.4 METECH ORIGINAL CL"),
+      );
+      writeFileSync(
+        path.join(metechDir, "Simon_Fontaine_CV_FR.pdf"),
+        Buffer.from("%PDF-1.4 METECH CV V1"),
+      );
+      writeFileSync(
+        path.join(metechDir, "CurriculumVitae_2026_Revised.pdf"),
+        Buffer.from("%PDF-1.4 METECH CV V2"),
+      );
+      writeFileSync(
+        path.join(metechDir, "Simon_Fontaine_CV_FR_dup.pdf"),
+        Buffer.from("%PDF-1.4 METECH CV V1"), // duplicate SHA-256 of CV V1
+      );
+      writeFileSync(
+        path.join(metechDir, "Simon_Fontaine_Eval_Stage.pdf"),
+        Buffer.from("%PDF-1.4 EVAL PART 1"),
+      );
+      writeFileSync(
+        path.join(metechDir, "Simon_Fontaine_Evaluation_Stage_3D-Side.pdf"),
+        Buffer.from("%PDF-1.4 EVAL PART 2"),
+      );
+
+      // 2. Dry-run: must write NOTHING to DB or files/sent, yet plan exact versions/placeholders/SHA-256.
+      const sentDir = path.join(dataDir, "files", "sent");
+      const filesBefore = existsSync(sentDir) ? readdirSync(sentDir).length : 0;
+      const dry = importOriginalsFromDir(ctx, originalsRoot, {
+        dryRun: true,
+        sourceLabel: "Sent Outlook Mail",
+      });
+      const filesAfterDry = existsSync(sentDir)
+        ? readdirSync(sentDir).length
+        : 0;
+      assert.equal(filesAfterDry, filesBefore, "dry-run must not write files");
+      assert.equal(
+        getApplicationDetail(ctx, metech.id)?.sentAttachments.length,
+        3,
+        "dry-run must not mutate SQLite",
+      );
+
+      assert.equal(dry.dryRun, true);
+      assert.equal(dry.attachedCount, 5);
+      assert.equal(dry.skippedAlreadyAttached, 1);
+      assert.equal(dry.missingPlaceholdersCleared, 1);
+      assert.equal(dry.unmatchedFolders.length, 1);
+      assert.match(dry.unmatchedFolders[0].reason, /Ambiguous match/);
+
+      const clPlan = dry.matched.find(
+        (m) => m.filename === "Simon_Fontaine_CL_MeTech.pdf",
+      );
+      assert.ok(clPlan);
+      assert.equal(clPlan.kind, "letter");
+      assert.equal(clPlan.provenanceBefore, "reconstructed");
+      assert.equal(clPlan.provenanceAfter, "original");
+      assert.equal(clPlan.targetDocument.operation, "create_version");
+      assert.equal(clPlan.targetDocument.version, 2);
+      assert.match(clPlan.sha256, /^[a-f0-9]{64}$/);
+
+      // Two CV versions get v2 and v3; the duplicate SHA-256 is marked already_attached.
+      const cvPlans = dry.matched.filter((m) => m.kind === "cv");
+      assert.equal(cvPlans.length, 3);
+      assert.deepEqual(
+        cvPlans
+          .filter((c) => c.action === "attach")
+          .map((c) => c.targetDocument.version),
+        [2, 3],
+      );
+      assert.equal(
+        cvPlans.filter((c) => c.action === "already_attached").length,
+        1,
+      );
+
+      // Two internship_eval files: first replaces missing placeholder, second inserts a new row.
+      const evalPlans = dry.matched.filter((m) => m.kind === "internship_eval");
+      assert.equal(evalPlans.length, 2);
+      assert.equal(evalPlans[0].targetAttachment.operation, "replace_missing");
+      assert.equal(evalPlans[0].provenanceBefore, "missing");
+      assert.equal(evalPlans[1].targetAttachment.operation, "insert");
+      assert.equal(evalPlans[1].replacesMissingPlaceholder, false);
+
+      const formatted = formatOriginalsImportReport(dry);
+      assert.ok(formatted.includes("DRY RUN"));
+      assert.ok(formatted.includes("Simon_Fontaine_CL_MeTech.pdf"));
+      assert.ok(formatted.includes("reconstructed → original"));
+      assert.ok(formatted.includes(clPlan.sha256));
+
+      // 3. Real run: must match dry-run counts identically and keep reconstructed docs intact.
+      const real = importOriginalsFromDir(ctx, originalsRoot, {
+        dryRun: false,
+        sourceLabel: "Sent Outlook Mail",
+      });
+      assert.equal(real.attachedCount, dry.attachedCount);
+      assert.equal(real.skippedAlreadyAttached, dry.skippedAlreadyAttached);
+      assert.equal(
+        real.missingPlaceholdersCleared,
+        dry.missingPlaceholdersCleared,
+      );
+
+      const detail = getApplicationDetail(ctx, metech.id);
+      assert.ok(detail);
+      // 2 reconstructed docs + 3 newly created original docs (2 CV + 1 CL)
+      assert.equal(detail.documents.length, 5);
+      assert.equal(
+        detail.documents.filter((d) => d.provenance === "reconstructed").length,
+        2,
+      );
+      assert.equal(
+        detail.documents.filter((d) => d.provenance === "original").length,
+        3,
+      );
+      // 2 reconstructed attachments + 5 originals (0 missing left!)
+      assert.equal(
+        detail.sentAttachments.filter((a) => a.provenance === "missing").length,
+        0,
+      );
+      assert.equal(
+        detail.sentAttachments.filter(
+          (a) => a.kind === "internship_eval" && a.provenance === "original",
+        ).length,
+        2,
+      );
+
+      // 4. Second real run is 100% idempotent (0 new attachments).
+      const rerun = importOriginalsFromDir(ctx, originalsRoot, {
+        dryRun: false,
+      });
+      assert.equal(rerun.attachedCount, 0);
+      assert.equal(rerun.skippedAlreadyAttached, 6);
+    } finally {
+      ctx.close();
+      rmSync(dataDir, { recursive: true, force: true });
+    }
   });
 });

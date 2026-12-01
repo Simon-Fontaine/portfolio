@@ -12,7 +12,8 @@
     "./engine/scaffold": "./src/engine/scaffold.ts",
     "./pdf/browser": "./src/pdf/browser.ts",
     "./pdf/inspect": "./src/pdf/inspect.ts",
-    "./pdf/stamp": "./src/pdf/stamp.ts"
+    "./pdf/stamp": "./src/pdf/stamp.ts",
+    "./pdf/styles": "./src/pdf/styles.ts"
   },
   "dependencies": {
     "@portfolio/content": "*",
