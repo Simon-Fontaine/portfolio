@@ -27,3 +27,6 @@ npm-debug.log*
 # Playwright transient outputs (committed snapshots live in tests/)
 /playwright-report/
 /test-results/
+
+# Data cleanup report: contains private data (see apps/hub/scripts/cleanup.ts)
+/docs/data-cleanup-report.md
