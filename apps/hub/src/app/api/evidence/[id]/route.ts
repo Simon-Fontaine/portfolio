@@ -8,6 +8,15 @@ import { getHub } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
+const SAFE_INLINE_MIMES = new Set([
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "text/plain",
+]);
+
 export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> },
@@ -27,10 +36,17 @@ export async function GET(
   try {
     const bytes = readStoredBinaryFile(ctx.dataDir, item.fileRelPath);
     const filename = sanitizeFilename(item.originalFilename);
+    const baseMime = (item.mimeType || "application/octet-stream")
+      .split(";")[0]
+      .trim()
+      .toLowerCase();
+    const canInline = SAFE_INLINE_MIMES.has(baseMime);
     return new NextResponse(new Uint8Array(bytes), {
       headers: {
-        "Content-Type": item.mimeType || "application/octet-stream",
-        "Content-Disposition": `inline; filename="${filename}"`,
+        "Content-Type": canInline ? baseMime : "application/octet-stream",
+        "Content-Disposition": `${canInline ? "inline" : "attachment"}; filename="${filename}"`,
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
         "Cache-Control": "no-store",
       },
     });

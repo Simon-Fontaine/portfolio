@@ -12,21 +12,29 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CV_PUBLIC_DIR, cvFileName, locales } from "@portfolio/content";
 
-const packageJsonExists = (dir: string) =>
-  existsSync(path.join(dir, "packages", "documents", "package.json"));
+const nativeRequire = createRequire(
+  /* turbopackIgnore: true */ import.meta.url,
+);
 
 function findRepoRoot(): string {
   const start = path.dirname(fileURLToPath(import.meta.url));
-  for (const base of [start, process.cwd()]) {
-    let dir = path.resolve(base);
-    for (let i = 0; i < 8; i++) {
-      if (packageJsonExists(dir)) {
-        return dir;
-      }
-      const parent = path.dirname(dir);
-      if (parent === dir) break;
-      dir = parent;
+  let dir = path.resolve(/* turbopackIgnore: true */ start);
+  for (let i = 0; i < 10; i++) {
+    if (
+      existsSync(
+        /* turbopackIgnore: true */ path.join(
+          dir,
+          "packages",
+          "documents",
+          "package.json",
+        ),
+      )
+    ) {
+      return dir;
     }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
   }
   return path.resolve(start, "..", "..", "..", "..");
 }
@@ -34,32 +42,13 @@ function findRepoRoot(): string {
 export const REPO_ROOT = findRepoRoot();
 
 export function resolveSourceSansDir(): string {
-  const candidates = [
-    path.join(REPO_ROOT, "node_modules", "@fontsource", "source-sans-3"),
-    path.join(
-      REPO_ROOT,
-      "apps",
-      "hub",
-      "node_modules",
-      "@fontsource",
-      "source-sans-3",
-    ),
-    path.join(
-      REPO_ROOT,
-      "packages",
-      "documents",
-      "node_modules",
-      "@fontsource",
-      "source-sans-3",
-    ),
-  ];
-  for (const dir of candidates) {
-    if (existsSync(path.join(dir, "package.json"))) return dir;
-  }
-  const pkgSpec = ["@fontsource", "source-sans-3", "package.json"].join("/");
-  return path.dirname(
-    createRequire(path.join(REPO_ROOT, "package.json")).resolve(pkgSpec),
+  // `@fontsource/source-sans-3` is declared in `serverExternalPackages` in apps/hub,
+  // so Node resolves its package.json path directly relative to `import.meta.url`
+  // regardless of `process.cwd()`.
+  const pkgPath = nativeRequire.resolve(
+    "@fontsource/source-sans-3/package.json",
   );
+  return path.dirname(pkgPath);
 }
 
 export function getSourceSansVersion(): string {

@@ -926,11 +926,17 @@ export function ApplicationWorkspace({
                     </Button>
                   </div>
                   {detail.offerSnapshotHtmlPath && (
-                    <div className="mt-1.5">
+                    <div className="mt-3 space-y-2">
                       <Badge tone="success">
-                        {dict.workspace.snapshotSaved}:{" "}
-                        {detail.offerSnapshotHtmlPath}
+                        {dict.workspace.snapshotSaved}
                       </Badge>
+                      <iframe
+                        data-testid="offer-snapshot-iframe"
+                        title={dict.workspace.snapshotSaved}
+                        sandbox=""
+                        src={`/api/applications/${detail.id}/snapshot`}
+                        className="h-80 w-full rounded-tile border-2 border-border bg-white"
+                      />
                     </div>
                   )}
                 </div>

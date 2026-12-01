@@ -9,21 +9,35 @@ export { getSourceSansVersion };
 
 function resolveDocumentsSrcDir(): string {
   const start = path.dirname(fileURLToPath(import.meta.url));
-  const direct = path.resolve(start, "..");
-  if (existsSync(path.join(direct, "templates", "cv-template.tsx"))) {
+  const direct = path.resolve(/* turbopackIgnore: true */ start, "..");
+  if (
+    existsSync(
+      /* turbopackIgnore: true */ path.join(
+        direct,
+        "templates",
+        "cv-template.tsx",
+      ),
+    )
+  ) {
     return direct;
   }
-  for (const base of [start, process.cwd()]) {
-    let dir = path.resolve(base);
-    for (let i = 0; i < 8; i++) {
-      const candidate = path.join(dir, "packages", "documents", "src");
-      if (existsSync(path.join(candidate, "templates", "cv-template.tsx"))) {
-        return candidate;
-      }
-      const parent = path.dirname(dir);
-      if (parent === dir) break;
-      dir = parent;
+  let dir = path.resolve(/* turbopackIgnore: true */ start);
+  for (let i = 0; i < 10; i++) {
+    const candidate = path.join(dir, "packages", "documents", "src");
+    if (
+      existsSync(
+        /* turbopackIgnore: true */ path.join(
+          candidate,
+          "templates",
+          "cv-template.tsx",
+        ),
+      )
+    ) {
+      return candidate;
     }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
   }
   return direct;
 }

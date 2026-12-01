@@ -21,23 +21,24 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Lint, type-check and unit tests
-        run: npm run check
-      - run: npm audit --audit-level=moderate
       - name: Build public portfolio (apps/web)
         run: npm run build
       - name: Build local job-hunting hub (apps/hub)
         run: npm -w @portfolio/hub run build
-      - name: Upload built apps/web for visual tests
+      - name: Lint, type-check, unit, security, and CWD-independent hub PDF tests
+        run: npm run check
+      - run: npm audit --audit-level=moderate
+      - name: Upload built apps/web and apps/hub for visual & E2E tests
         uses: actions/upload-artifact@v4
         with:
-          name: web-build
+          name: app-builds
           path: |
             apps/web/.next
             apps/web/public/cv
+            apps/hub/.next
           if-no-files-found: error
 
-  visual:
+  visual-and-e2e:
     needs: verify
     runs-on: ubuntu-latest
     container:
@@ -48,10 +49,12 @@ jobs:
       - run: npm ci
       - uses: actions/download-artifact@v4
         with:
-          name: web-build
+          name: app-builds
           path: .
       - name: Visual regression and axe accessibility checks (Linux)
         run: npm run test:visual
+      - name: Hub Playwright E2E full-lifecycle suite (Linux)
+        run: npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

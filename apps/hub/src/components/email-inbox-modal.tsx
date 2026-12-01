@@ -29,6 +29,7 @@ interface ParsedEmailResponse {
     to: string[];
     subject: string | null;
     textBody: string;
+    sanitizedHtmlBody?: string | null;
     attachments: ParsedAttachmentItem[];
   };
   suggestions: {
@@ -244,6 +245,16 @@ export function EmailInboxModal() {
                 </div>
               )}
             </div>
+
+            {data.parsed.sanitizedHtmlBody && (
+              <iframe
+                data-testid="email-html-iframe"
+                title={data.parsed.subject || data.emailFilename}
+                sandbox=""
+                srcDoc={data.parsed.sanitizedHtmlBody}
+                className="h-44 w-full rounded-tile border border-border bg-white"
+              />
+            )}
 
             {data.suggestions.length > 0 && (
               <div className="space-y-1.5">

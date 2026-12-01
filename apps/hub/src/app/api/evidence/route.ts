@@ -1,4 +1,8 @@
-import { addEvidence } from "@portfolio/core";
+import {
+  addEvidence,
+  UploadValidationError,
+  validateUploadFile,
+} from "@portfolio/core";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getHub } from "@/lib/db";
@@ -15,6 +19,14 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
+
+    const { sanitizedFilename } = validateUploadFile({
+      filename: file.name,
+      mimeType: file.type,
+      sizeBytes: file.size,
+      mode: "evidence",
+    });
+
     const applicationIdRaw = form.get("applicationId");
     const activityIdRaw = form.get("activityId");
     const labelRaw = form.get("label");
@@ -30,7 +42,7 @@ export async function POST(request: Request) {
     const label =
       typeof labelRaw === "string" && labelRaw.trim()
         ? labelRaw.trim()
-        : file.name;
+        : sanitizedFilename;
 
     const buffer = Buffer.from(await file.arrayBuffer());
     const created = addEvidence(
@@ -39,7 +51,7 @@ export async function POST(request: Request) {
         applicationId: Number.isFinite(applicationId) ? applicationId : null,
         activityId: Number.isFinite(activityId) ? activityId : null,
         label,
-        originalFilename: file.name,
+        originalFilename: sanitizedFilename,
         mimeType: file.type || "application/octet-stream",
       },
       buffer,
@@ -51,9 +63,11 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: true, evidence: created });
   } catch (error) {
+    const status =
+      error instanceof UploadValidationError ? error.statusCode : 400;
     return NextResponse.json(
       { error: error instanceof Error ? error.message : String(error) },
-      { status: 400 },
+      { status },
     );
   }
 }

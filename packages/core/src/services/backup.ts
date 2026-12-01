@@ -394,6 +394,9 @@ export interface ParsedBackupInput {
   files: Map<string, Buffer>;
 }
 
+const SAFE_BACKUP_FILE_RE =
+  /^files\/(sent|evidence|snapshots|documents)\/[a-zA-Z0-9._-]+$/;
+
 /** Parse and strictly validate either a JSON backup or a ZIP backup buffer. */
 export function parseBackupInput(input: Buffer | string): ParsedBackupInput {
   if (
@@ -412,6 +415,9 @@ export function parseBackupInput(input: Buffer | string): ParsedBackupInput {
     const files = new Map<string, Buffer>();
     for (const [name, data] of entries) {
       if (name.startsWith("files/")) {
+        if (!SAFE_BACKUP_FILE_RE.test(name)) {
+          throw new Error(`Unsafe backup binary file path rejected: ${name}`);
+        }
         files.set(name, data);
       }
     }

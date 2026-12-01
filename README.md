@@ -50,7 +50,7 @@ packages/
               pipeline, deterministic public CV stamp (cv-stamp.json), and CLI (`npm run cv`, `npm run doc`).
   core/       SQLite + Drizzle schema & migrations, accent-insensitive FTS5 search, Belgian fuzzy dates,
               offer URL scraper, email (.eml/.msg) parser, Forem report/XLSX/Proof Bundle ZIP, backups.
-docs/adr/     Architecture Decision Records (001–006).
+docs/adr/     Architecture Decision Records (001–007).
 private/      Local-only private data (SQLite DB, attachments, backups, letters) — git-ignored.
 out/          Generated PDFs & comparison reports — git-ignored.
 tests/        Unit, boundary, document, core, visual (Docker Linux), and Hub E2E tests.
@@ -63,10 +63,12 @@ by `packages/content/src/master.ts`). Both the portfolio website (`apps/web`) an
 every CV variant read from this single source of truth.
 
 - **Public CVs** (`apps/web/public/cv/Simon_Fontaine_CV_{FR,EN}.pdf`) are committed
-  and tracked by `packages/documents/cv-stamp.json`. Run `npm run prepare` once
-  after cloning to enable the pre-commit hook (`.githooks/pre-commit`), which
-  regenerates them whenever CV inputs change, keeping Vercel builds fast and
-  browser-free.
+  and tracked by `packages/documents/cv-stamp.json`. The first local command
+  (`npm run dev`, `npm run check`, `npm run cv`, `npm run hub`, etc.) automatically
+  configures `core.hooksPath = .githooks` (see [ADR-007](docs/adr/007-lifecycle-scripts-and-git-hooks.md)).
+  The pre-commit hook runs `npm run cv:check` whenever CV inputs are staged and
+  blocks commits with stale or unstaged public PDFs, keeping Vercel builds fast
+  and browser-free.
 - **Phone number privacy:** `CV_PHONE` exists only in `.env.local` (git-ignored) and
   is injected into local application documents (`npm run doc` and `apps/hub`),
   **never** into committed public CVs or `apps/web`. Automated tests enforce this.

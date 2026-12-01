@@ -1,3 +1,7 @@
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { readZip } from "@portfolio/core";
 
@@ -433,5 +437,191 @@ test.describe
 
       await page.goto("/applications");
       await expect(page.getByText("Acme Corp")).toBeVisible();
+    });
+
+    test("9. Untrusted HTML snapshot renders only inside <iframe sandbox> with strict CSP and cannot execute scripts or reach hub endpoints", async ({
+      page,
+      request,
+    }) => {
+      const appIdMatch = acmeAppUrl.match(/\/applications\/(\d+)$/);
+      expect(appIdMatch).toBeTruthy();
+      const appId = appIdMatch?.[1] ?? "1";
+
+      const hostileHtml = [
+        "<!doctype html><html><body>",
+        "<h1>Archived Offer Heading</h1>",
+        '<script>window.__xss=true; fetch("/api/backup/json");</script>',
+        '<img src="x" onerror="window.__xss=true; fetch(\'/api/backup/json\');">',
+        '<form action="/api/backup/import"><button type="submit">Submit</button></form>',
+        "<p>Safe Offer Snapshot Body</p>",
+        "</body></html>",
+      ].join("");
+
+      const postRes = await request.post(
+        `/api/applications/${appId}/snapshot`,
+        {
+          data: { html: hostileHtml },
+        },
+      );
+      expect(postRes.status()).toBe(200);
+
+      const snapRes = await request.get(`/api/applications/${appId}/snapshot`);
+      expect(snapRes.status()).toBe(200);
+      expect(snapRes.headers()["x-content-type-options"]).toBe("nosniff");
+      expect(snapRes.headers()["content-disposition"]).toContain("inline");
+      expect(snapRes.headers()["content-security-policy"]).toContain(
+        "default-src 'none'",
+      );
+      expect(snapRes.headers()["content-security-policy"]).toContain(
+        "img-src data:",
+      );
+      const snapText = await snapRes.text();
+      expect(snapText).not.toContain("<script");
+      expect(snapText).not.toContain("onerror");
+      expect(snapText).not.toContain("<form");
+      expect(snapText).toContain("Safe Offer Snapshot Body");
+
+      const suspiciousRequests: string[] = [];
+      page.on("request", (req) => {
+        if (req.url().includes("/api/backup/")) {
+          suspiciousRequests.push(req.url());
+        }
+      });
+
+      await page.goto(acmeAppUrl);
+      await page.getByRole("tab", { name: /Offre & Notes/ }).click();
+
+      const iframe = page.getByTestId("offer-snapshot-iframe");
+      await expect(iframe).toBeVisible();
+      await expect(iframe).toHaveAttribute("sandbox", "");
+
+      const frame = page.frameLocator('[data-testid="offer-snapshot-iframe"]');
+      await expect(frame.getByText("Safe Offer Snapshot Body")).toBeVisible();
+
+      const parentPwned = await page.evaluate(
+        () => (window as unknown as { __xss?: boolean }).__xss ?? false,
+      );
+      expect(parentPwned).toBe(false);
+      expect(suspiciousRequests).toEqual([]);
+
+      // Disallowed executable uploads are rejected cleanly with HTTP 400
+      const badUpload = await request.post("/api/evidence", {
+        multipart: {
+          applicationId: appId,
+          file: {
+            name: "trojan.exe",
+            mimeType: "application/x-msdownload",
+            buffer: Buffer.from("MZ"),
+          },
+        },
+      });
+      expect(badUpload.status()).toBe(400);
+    });
+
+    test("10. Restores a full ZIP backup cleanly into a brand-new empty data directory", async ({
+      page,
+      request,
+    }) => {
+      const zipRes = await request.get("/api/backup/zip");
+      expect(zipRes.status()).toBe(200);
+      const fullBackupZip = await zipRes.body();
+
+      // Launch a fresh hub instance backed by a brand-new, completely empty HUB_DATA_DIR
+      const emptyDataDir = mkdtempSync(
+        path.join(tmpdir(), "portfolio-hub-empty-restore-"),
+      );
+      const hubDir = path.resolve(process.cwd(), "apps", "hub");
+      const nextBin = path.resolve(
+        process.cwd(),
+        "node_modules",
+        "next",
+        "dist",
+        "bin",
+        "next",
+      );
+      const restorePort = 4319;
+      const restoreBaseUrl = `http://127.0.0.1:${restorePort}`;
+      const child = spawn(
+        process.execPath,
+        [
+          nextBin,
+          "start",
+          hubDir,
+          "--hostname",
+          "127.0.0.1",
+          "--port",
+          String(restorePort),
+        ],
+        {
+          env: { ...process.env, HUB_DATA_DIR: emptyDataDir },
+          stdio: "ignore",
+        },
+      );
+
+      try {
+        let ready = false;
+        for (let i = 0; i < 60; i++) {
+          try {
+            const probe = await fetch(`${restoreBaseUrl}/`);
+            if (probe.ok) {
+              ready = true;
+              break;
+            }
+          } catch {
+            // wait for startup
+          }
+          await new Promise((r) => setTimeout(r, 250));
+        }
+        expect(ready).toBe(true);
+
+        // Confirm the fresh instance starts completely empty
+        await page.goto(`${restoreBaseUrl}/applications`);
+        await expect(page.getByText("Aucune candidature")).toBeVisible();
+
+        // Restore the full ZIP backup via Settings UI on the fresh instance
+        await page.goto(`${restoreBaseUrl}/settings`);
+        await page.locator('input[type="file"]').setInputFiles({
+          name: "full-restore.zip",
+          mimeType: "application/zip",
+          buffer: fullBackupZip,
+        });
+        await page
+          .getByRole("button", { name: "Analyser la sauvegarde" })
+          .click();
+        await expect(
+          page.getByRole("button", { name: "Confirmer la restauration" }),
+        ).toBeVisible();
+        await page
+          .getByRole("button", { name: "Confirmer la restauration" })
+          .click();
+        await expect(
+          page.getByText("Sauvegarde restaurée avec succès."),
+        ).toBeVisible();
+
+        // Verify applications AND binary PDF files are restored in the new data dir
+        await page.goto(`${restoreBaseUrl}/applications`);
+        await expect(page.getByText("Acme Corp")).toBeVisible();
+        await expect(page.getByText("OldStaleCo")).toBeVisible();
+
+        await page.getByRole("link", { name: "Acme Corp" }).first().click();
+        await page.getByRole("tab", { name: /CV & Lettre/ }).click();
+        const pdfHref = await page
+          .locator('a[href^="/api/documents/"][href$="/pdf"]')
+          .first()
+          .getAttribute("href");
+        expect(pdfHref).toBeTruthy();
+        const restoredPdf = await fetch(`${restoreBaseUrl}${pdfHref ?? ""}`);
+        expect(restoredPdf.status).toBe(200);
+        const pdfBytes = Buffer.from(await restoredPdf.arrayBuffer());
+        expect(pdfBytes.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+      } finally {
+        child.kill("SIGTERM");
+        await new Promise((r) => setTimeout(r, 400));
+        try {
+          rmSync(emptyDataDir, { recursive: true, force: true });
+        } catch {
+          // ignore transient Windows handle cleanup
+        }
+      }
     });
   });

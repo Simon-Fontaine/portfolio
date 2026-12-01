@@ -12,23 +12,23 @@ import { nowIso } from "../dates";
 import * as schema from "./schema";
 
 function findMonorepoRoot(startDir: string): string {
-  let dir = path.resolve(startDir);
-  for (let i = 0; i < 8; i++) {
-    if (existsSync(path.join(dir, "packages", "core", "drizzle"))) {
+  let dir = path.resolve(/* turbopackIgnore: true */ startDir);
+  for (let i = 0; i < 10; i++) {
+    if (
+      existsSync(
+        /* turbopackIgnore: true */ path.join(
+          dir,
+          "packages",
+          "core",
+          "drizzle",
+        ),
+      )
+    ) {
       return dir;
     }
     const parent = path.dirname(dir);
     if (parent === dir) break;
     dir = parent;
-  }
-  let cwd = path.resolve(process.cwd());
-  for (let i = 0; i < 6; i++) {
-    if (existsSync(path.join(cwd, "packages", "core", "drizzle"))) {
-      return cwd;
-    }
-    const parent = path.dirname(cwd);
-    if (parent === cwd) break;
-    cwd = parent;
   }
   return path.resolve(startDir, "..", "..", "..", "..");
 }

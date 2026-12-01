@@ -122,6 +122,7 @@ function usage() {
     [
       "Usage:",
       "  npm run cv [-- --force]              published CV → apps/web/public/cv/ + stamp",
+      "  npm run cv:check                     verify committed public CVs match current inputs",
       "  npm run doc -- list",
       "  npm run doc -- all                   everything → out/",
       "  npm run doc -- cv [id] [--lang fr]   → out/cvs/",
@@ -151,6 +152,20 @@ async function main() {
   const published = variants.find((v) => v.publish);
 
   switch (command) {
+    case "check": {
+      const status = isPublicCvUpToDate();
+      if (!status.upToDate) {
+        console.error(
+          `✗ Public CVs are out of date: ${status.reason ?? "hash mismatch"}`,
+        );
+        process.exitCode = 1;
+      } else {
+        console.log(
+          `✓ Public CVs are up to date (input hash ${status.inputHash.slice(0, 12)}).`,
+        );
+      }
+      break;
+    }
     case "publish": {
       if (!published)
         throw new Error(

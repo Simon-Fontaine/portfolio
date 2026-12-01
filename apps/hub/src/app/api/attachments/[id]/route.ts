@@ -8,15 +8,24 @@ import { getHub } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-function guessMime(filename: string): string {
+function resolveSafeAttachmentHeaders(filename: string): {
+  mime: string;
+  disposition: "inline" | "attachment";
+} {
   const lower = filename.toLowerCase();
-  if (lower.endsWith(".pdf")) return "application/pdf";
-  if (lower.endsWith(".png")) return "image/png";
-  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
-  if (lower.endsWith(".eml")) return "message/rfc822";
-  if (lower.endsWith(".txt") || lower.endsWith(".md"))
-    return "text/plain; charset=utf-8";
-  return "application/octet-stream";
+  if (lower.endsWith(".pdf")) {
+    return { mime: "application/pdf", disposition: "inline" };
+  }
+  if (lower.endsWith(".png")) {
+    return { mime: "image/png", disposition: "inline" };
+  }
+  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
+    return { mime: "image/jpeg", disposition: "inline" };
+  }
+  if (lower.endsWith(".txt") || lower.endsWith(".md")) {
+    return { mime: "text/plain; charset=utf-8", disposition: "inline" };
+  }
+  return { mime: "application/octet-stream", disposition: "attachment" };
 }
 
 export async function GET(
@@ -44,10 +53,13 @@ export async function GET(
   try {
     const bytes = readStoredBinaryFile(ctx.dataDir, att.fileRelPath);
     const filename = sanitizeFilename(att.label);
+    const { mime, disposition } = resolveSafeAttachmentHeaders(filename);
     return new NextResponse(new Uint8Array(bytes), {
       headers: {
-        "Content-Type": guessMime(filename),
-        "Content-Disposition": `inline; filename="${filename}"`,
+        "Content-Type": mime,
+        "Content-Disposition": `${disposition}; filename="${filename}"`,
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
         "Cache-Control": "no-store",
       },
     });

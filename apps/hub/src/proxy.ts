@@ -42,8 +42,14 @@ export function proxy(request: NextRequest) {
     return new NextResponse("Forbidden", { status: 403 });
   }
   const response = NextResponse.next();
+  const isSandboxedSnapshot = /^\/api\/applications\/\d+\/snapshot$/.test(
+    request.nextUrl.pathname,
+  );
   response.headers.set("X-Content-Type-Options", "nosniff");
-  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set(
+    "X-Frame-Options",
+    isSandboxedSnapshot ? "SAMEORIGIN" : "DENY",
+  );
   response.headers.set("Referrer-Policy", "no-referrer");
   return response;
 }

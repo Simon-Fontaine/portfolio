@@ -29,17 +29,23 @@ import type {
 
 function resolveCvsDir(): string {
   const start = path.dirname(fileURLToPath(import.meta.url));
-  const candidates = [
-    path.resolve(start, "..", "cvs"),
-    path.resolve(process.cwd(), "packages", "content", "cvs"),
-    path.resolve(process.cwd(), "..", "..", "packages", "content", "cvs"),
-  ];
-  for (const dir of candidates) {
-    if (existsSync(/* turbopackIgnore: true */ path.join(dir, "generic.md"))) {
-      return dir;
-    }
+  const direct = path.resolve(/* turbopackIgnore: true */ start, "..", "cvs");
+  if (existsSync(/* turbopackIgnore: true */ path.join(direct, "generic.md"))) {
+    return direct;
   }
-  return candidates[0];
+  let dir = path.resolve(/* turbopackIgnore: true */ start);
+  for (let i = 0; i < 10; i++) {
+    const candidate = path.join(dir, "packages", "content", "cvs");
+    if (
+      existsSync(/* turbopackIgnore: true */ path.join(candidate, "generic.md"))
+    ) {
+      return candidate;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return direct;
 }
 
 export const CVS_DIR = resolveCvsDir();

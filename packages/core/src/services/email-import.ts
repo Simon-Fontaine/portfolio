@@ -16,8 +16,9 @@ import {
   companies,
   contacts,
 } from "../db/schema";
-import { sha256Buffer } from "../files";
+import { getMaxUploadBytes, sanitizeFilename, sha256Buffer } from "../files";
 import { normalizeCompanyName, stripDiacritics } from "../normalize";
+import { sanitizeUntrustedHtml } from "./offer-fetch";
 
 export interface EmailAttachmentCandidate {
   filename: string;
@@ -36,6 +37,7 @@ export interface ParsedEmailFile {
   to: string[];
   subject: string | null;
   textBody: string;
+  sanitizedHtmlBody: string | null;
   attachments: EmailAttachmentCandidate[];
 }
 
@@ -141,6 +143,7 @@ function extractParam(headerValue: string, param: string): string | null {
 function parseMimePart(
   rawPart: string,
   textParts: string[],
+  htmlParts: string[],
   attachments: EmailAttachmentCandidate[],
 ): void {
   const normalized = rawPart.replace(/\r\n/g, "\n");
@@ -161,7 +164,12 @@ function parseMimePart(
     const chunks = body.split(delimiter).slice(1);
     for (const chunk of chunks) {
       if (chunk.startsWith("--")) break;
-      parseMimePart(chunk.replace(/^\n/, ""), textParts, attachments);
+      parseMimePart(
+        chunk.replace(/^\n/, ""),
+        textParts,
+        htmlParts,
+        attachments,
+      );
     }
     return;
   }
@@ -176,21 +184,27 @@ function parseMimePart(
     return Buffer.from(body, "utf8");
   };
 
-  const filename =
+  const rawFilename =
     extractParam(disposition, "filename") ?? extractParam(contentType, "name");
   const mimeType = contentType.split(";")[0].trim().toLowerCase();
   const isAttachment =
     /attachment/i.test(disposition) ||
-    Boolean(filename && !mimeType.startsWith("text/plain"));
+    Boolean(rawFilename && !mimeType.startsWith("text/plain"));
 
-  if (isAttachment && filename) {
+  if (isAttachment && rawFilename) {
     const data = decodeBody();
+    if (data.length > getMaxUploadBytes()) {
+      throw new Error(
+        `Email attachment "${sanitizeFilename(rawFilename)}" exceeds maximum allowed size.`,
+      );
+    }
+    const safeName = sanitizeFilename(rawFilename);
     attachments.push({
-      filename,
+      filename: safeName,
       mimeType: mimeType || "application/octet-stream",
       sizeBytes: data.length,
       sha256: sha256Buffer(data),
-      suggestedKind: classifyDocumentFilename(filename),
+      suggestedKind: classifyDocumentFilename(safeName),
       data,
     });
     return;
@@ -198,15 +212,18 @@ function parseMimePart(
 
   if (mimeType === "text/plain") {
     textParts.push(decodeBody().toString("utf8").trim());
-  } else if (mimeType === "text/html" && textParts.length === 0) {
-    const stripped = decodeBody()
-      .toString("utf8")
-      .replace(/<style[\s\S]*?<\/style>/gi, " ")
-      .replace(/<script[\s\S]*?<\/script>/gi, " ")
-      .replace(/<[^>]+>/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (stripped) textParts.push(stripped);
+  } else if (mimeType === "text/html") {
+    const rawHtml = decodeBody().toString("utf8");
+    htmlParts.push(sanitizeUntrustedHtml(rawHtml));
+    if (textParts.length === 0) {
+      const stripped = rawHtml
+        .replace(/<style[\s\S]*?<\/style>/gi, " ")
+        .replace(/<script[\s\S]*?<\/script>/gi, " ")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (stripped) textParts.push(stripped);
+    }
   }
 }
 
@@ -235,8 +252,9 @@ export function parseEmlBuffer(buffer: Buffer): ParsedEmailFile {
   const subject = headers.get("subject") ?? null;
 
   const textParts: string[] = [];
+  const htmlParts: string[] = [];
   const attachments: EmailAttachmentCandidate[] = [];
-  parseMimePart(raw, textParts, attachments);
+  parseMimePart(raw, textParts, htmlParts, attachments);
 
   return {
     format: "eml",
@@ -246,6 +264,7 @@ export function parseEmlBuffer(buffer: Buffer): ParsedEmailFile {
     to,
     subject,
     textBody: textParts.join("\n\n").trim(),
+    sanitizedHtmlBody: htmlParts.length > 0 ? htmlParts.join("\n") : null,
     attachments,
   };
 }
@@ -309,6 +328,7 @@ export function parseMsgBuffer(buffer: Buffer): ParsedEmailFile {
       .filter(Boolean),
     subject,
     textBody: "",
+    sanitizedHtmlBody: null,
     attachments,
   };
 }

@@ -20,7 +20,11 @@ import {
   sentAttachments,
   settings,
 } from "../db/schema";
-import { storeBinaryFile } from "../files";
+import {
+  sanitizeFilename,
+  storeBinaryFile,
+  validateUploadFile,
+} from "../files";
 import {
   matchesCompanyKey,
   normalizeAliasList,
@@ -43,6 +47,7 @@ import {
   updateEventSchema,
   updateSettingsSchema,
 } from "../validation";
+import { sanitizeUntrustedHtml } from "./offer-fetch";
 import {
   syncActivitySearch,
   syncApplicationSearch,
@@ -562,11 +567,12 @@ export function saveOfferHtmlSnapshot(
   applicationId: number,
   html: string,
 ) {
+  const sanitized = sanitizeUntrustedHtml(html);
   const stored = storeBinaryFile(
     ctx.dataDir,
     "snapshots",
     `offer-${applicationId}.html`,
-    Buffer.from(html, "utf8"),
+    Buffer.from(sanitized, "utf8"),
   );
   const updated = ctx.db
     .update(applications)
@@ -974,12 +980,8 @@ export function confirmEmailImport(
 
   const promotedAttachments: (typeof sentAttachments.$inferSelect)[] = [];
   for (const att of input.attachmentsToPromote) {
-    const stored = storeBinaryFile(
-      ctx.dataDir,
-      "sent",
-      att.filename,
-      att.buffer,
-    );
+    const safeName = sanitizeFilename(att.filename);
+    const stored = storeBinaryFile(ctx.dataDir, "sent", safeName, att.buffer);
     let docId: number | null = null;
     if (att.kind === "cv" || att.kind === "letter") {
       const existingVersions = ctx.db
@@ -1002,18 +1004,18 @@ export function confirmEmailImport(
           kind: att.kind,
           version: nextVersion,
           lang: app.language === "en" ? "en" : "fr",
-          title: att.filename,
+          title: safeName,
           slug: null,
           contentJson: JSON.stringify({
             importedFromEmail: true,
-            filename: att.filename,
+            filename: safeName,
             subject: input.emailSubject,
             date: sentDay,
           }),
           locked: true,
           provenance: "original",
           provenanceSource: sourceLabel,
-          provenanceNote: `Imported from ${input.emailFilename}`,
+          provenanceNote: `Imported from ${sanitizeFilename(input.emailFilename)}`,
           sentAt: sentDay,
           pdfRelPath: stored.relPath,
           pdfSha256: stored.sha256,
@@ -1032,7 +1034,7 @@ export function confirmEmailImport(
       .values({
         applicationId: app.id,
         documentId: docId,
-        label: att.filename,
+        label: safeName,
         kind: att.kind,
         fileRelPath: stored.relPath,
         fileSha256: stored.sha256,
@@ -1040,7 +1042,7 @@ export function confirmEmailImport(
         originalFileMtime: now,
         provenance: "original",
         provenanceSource: sourceLabel,
-        provenanceNote: `Imported from ${input.emailFilename}`,
+        provenanceNote: `Imported from ${sanitizeFilename(input.emailFilename)}`,
         sentAt: sentDay,
         createdAt: now,
       })
@@ -1300,10 +1302,16 @@ export function markApplicationAsApplied(
 
 export function addEvidence(ctx: HubContext, input: unknown, buffer: Buffer) {
   const data = createEvidenceSchema.parse(input);
+  const { sanitizedFilename } = validateUploadFile({
+    filename: data.originalFilename,
+    mimeType: data.mimeType,
+    sizeBytes: buffer.length,
+    mode: "evidence",
+  });
   const stored = storeBinaryFile(
     ctx.dataDir,
     "evidence",
-    data.originalFilename,
+    sanitizedFilename,
     buffer,
   );
   return ctx.db
@@ -1312,7 +1320,7 @@ export function addEvidence(ctx: HubContext, input: unknown, buffer: Buffer) {
       applicationId: data.applicationId ?? null,
       activityId: data.activityId ?? null,
       label: data.label,
-      originalFilename: data.originalFilename,
+      originalFilename: sanitizedFilename,
       mimeType: data.mimeType,
       fileRelPath: stored.relPath,
       fileSha256: stored.sha256,

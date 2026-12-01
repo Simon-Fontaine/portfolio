@@ -1,17 +1,15 @@
 import { createRequire } from "node:module";
-import path from "node:path";
 import { PDFDocument } from "pdf-lib";
 import type { ReactElement } from "react";
 import { getPdfBrowser } from "./browser";
-import { REPO_ROOT } from "./stamp";
 import { getDocumentFontsCss, getDocumentTailwindCss } from "./styles";
 
+const nativeRequire = createRequire(
+  /* turbopackIgnore: true */ import.meta.url,
+);
+
 function renderElementToStaticMarkup(element: ReactElement): string {
-  // Loaded via Node's native createRequire from the repo root so Next.js RSC
-  // static analysis & Turbopack module-id rewriting never interfere.
-  const req = createRequire(path.join(REPO_ROOT, "package.json"));
-  const modId = ["react-dom", "server"].join("/");
-  const serverDom = req(modId) as {
+  const serverDom = nativeRequire("react-dom/server") as {
     renderToStaticMarkup: (el: ReactElement) => string;
   };
   return serverDom.renderToStaticMarkup(element);
