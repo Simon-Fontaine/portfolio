@@ -1,0 +1,29 @@
+{
+  "name": "@portfolio/hub",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node ./scripts/guard-local.mjs && next dev --hostname 127.0.0.1 --port 4310",
+    "build": "node ./scripts/guard-local.mjs && next build",
+    "start": "node ./scripts/guard-local.mjs && next start --hostname 127.0.0.1 --port 4310",
+    "typecheck": "next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "@getpapillon/papicons": "^0.2.3",
+    "@portfolio/content": "*",
+    "@portfolio/core": "*",
+    "@portfolio/documents": "*",
+    "@portfolio/ui": "*",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
+    "@fontsource-variable/figtree": "^5.3.0",
+    "@fontsource/source-sans-3": "^5.3.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
+}

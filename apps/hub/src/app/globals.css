@@ -1,0 +1,3 @@
+@import "@portfolio/ui/theme.css";
+@source "../../../packages/ui/src/**/*.{ts,tsx}";
+@source "../../../packages/documents/src/**/*.{ts,tsx}";

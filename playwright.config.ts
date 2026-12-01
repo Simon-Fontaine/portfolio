@@ -45,7 +45,7 @@ export default defineConfig({
     reducedMotion: "reduce",
   },
   webServer: {
-    command: `npx next start -H 127.0.0.1 -p ${PORT}`,
+    command: `npm -w @portfolio/web run start -- -H 127.0.0.1 -p ${PORT}`,
     url: `${BASE_URL}/fr`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,

@@ -1,0 +1,19 @@
+{
+  "name": "@portfolio/ui",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./theme.css": "./src/theme.css",
+    "./cn": "./src/cn.ts",
+    "./icons": "./src/icons.tsx"
+  },
+  "dependencies": {
+    "@getpapillon/papicons": "^0.2.3"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

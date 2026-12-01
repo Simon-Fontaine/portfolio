@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { negotiateLocale } from "@/i18n/config";
-import { localize } from "@/i18n/localize";
-import { formatMonths, formatPeriod, formatYears } from "@/lib/format";
+import {
+  formatMonths,
+  formatPeriod,
+  formatYears,
+  localize,
+  negotiateLocale,
+} from "@portfolio/content";
 
 describe("negotiateLocale", () => {
   test("falls back to French", () => {

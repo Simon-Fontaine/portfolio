@@ -1,0 +1,20 @@
+{
+  "name": "@portfolio/content",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./master": "./src/master.ts",
+    "./read": "./src/read.ts",
+    "./types": "./src/types.ts",
+    "./i18n": "./src/i18n/config.ts",
+    "./localize": "./src/i18n/localize.ts",
+    "./format": "./src/format.ts",
+    "./cv": "./src/cv.ts"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
+  }
+}

@@ -1,14 +1,17 @@
 # Dependencies
 /node_modules
+**/node_modules
 
 # Next.js
 /.next/
+**/.next/
 /out/
-next-env.d.ts
-*.tsbuildinfo
+**/next-env.d.ts
+**/*.tsbuildinfo
 
-# Generated CVs (rebuilt by `npm run cv` and on every build)
+# Generated CVs (will become committed + hashed once HTML/Tailwind PDF pipeline is active)
 /public/cv/
+/apps/web/public/cv/
 
 # Local files
 /private

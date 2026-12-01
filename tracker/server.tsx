@@ -113,7 +113,7 @@ function documentNames(): DocumentNames {
           .map((f) => f.slice(0, -3))
       : [];
   return {
-    cvs: ids(path.join(ROOT, "src", "content", "cvs")),
+    cvs: ids(path.join(ROOT, "packages", "content", "cvs")),
     letters: ids(path.join(ROOT, "private", "letters")),
   };
 }

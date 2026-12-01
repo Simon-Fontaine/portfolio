@@ -3,10 +3,14 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
-import { profile } from "@/content/master";
-import { locales } from "@/i18n/config";
-import { cvFileName, cvHref, PUBLISHED_CV_NAME } from "@/lib/cv";
-import { countPdfPages, renderCv, renderLetter } from "../documents";
+import {
+  cvFileName,
+  cvHref,
+  locales,
+  PUBLISHED_CV_NAME,
+} from "@portfolio/content";
+import { profile } from "@portfolio/content/master";
+import { countPdfPages, renderCv, renderLetter } from "@portfolio/documents";
 import {
   datedLetterId,
   EXAMPLES_DIR,
@@ -14,17 +18,17 @@ import {
   loadLetterFile,
   loadLetters,
   parseLetter,
-} from "../documents/engine/letter";
+} from "@portfolio/documents/engine/letter";
 import {
   isNewId,
   letterTemplate,
   variantTemplate,
-} from "../documents/engine/scaffold";
+} from "@portfolio/documents/engine/scaffold";
 import {
   applyVariant,
   loadVariants,
   parseVariant,
-} from "../documents/engine/variant";
+} from "@portfolio/documents/engine/variant";
 
 // Assembled at run time so that this file passes its own "no phone number" scan.
 const fakePhone = ["+00", "000", "00", "00", "00"].join(" ");
@@ -228,19 +232,17 @@ describe("repository hygiene", () => {
         (match) => match[1],
       );
     // Website → generator: forbidden.
-    for (const file of walk("src"))
+    for (const file of walk("apps/web/src"))
       for (const spec of importsOf(file))
         assert.ok(
-          !/(^|\/)documents(\/|$)/.test(spec),
+          !/(^|\/)documents(\/|$)|^@portfolio\/documents(\/|$)/.test(spec),
           `${file} imports the document generator (${spec})`,
         );
-    // Generator → website UI: only data, i18n and pure helpers are allowed.
-    const forbidden =
-      /^@\/(components|app|lib\/(content|theme|site|cn)|content\/ui)/;
-    for (const file of walk("documents"))
+    // Generator → website UI: forbidden.
+    for (const file of walk("packages/documents/src"))
       for (const spec of importsOf(file))
         assert.ok(
-          !forbidden.test(spec),
+          !/(apps\/web|^@\/|@portfolio\/web)/.test(spec),
           `${file} depends on website code (${spec})`,
         );
   });

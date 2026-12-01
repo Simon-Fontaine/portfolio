@@ -439,7 +439,7 @@ test("tracker: the website does not import it", () => {
           ? [path.join(dir, entry.name)]
           : [],
     );
-  for (const file of walk("src"))
+  for (const file of walk("apps/web/src"))
     assert.doesNotMatch(
       readFileSync(file, "utf8"),
       /from\s+["'][^"']*tracker[/"']/,

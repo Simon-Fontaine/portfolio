@@ -3,6 +3,8 @@
  * CVs and cover letters (documents/render/theme.ts), so it reads as part of
  * the same set. Rows never split across pages; every page is numbered.
  */
+
+import { grey, ink, noLigatures } from "@portfolio/documents/render/theme";
 import {
   Document,
   Page,
@@ -11,7 +13,6 @@ import {
   Text,
   View,
 } from "@react-pdf/renderer";
-import { grey, ink, noLigatures } from "../../documents/render/theme";
 import { formatDate } from "../dates";
 import { periodLabel, type Report, UNCERTAIN_NOTE } from "../report";
 

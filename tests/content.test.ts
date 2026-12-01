@@ -7,12 +7,15 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
-import { BASE_FILE, CVS_DIR, parseProfile, profile } from "@/content/master";
-import { parseMarkdown } from "@/content/read";
-import type { Period } from "@/content/types";
+import { isLocalized, locales, type Period } from "@portfolio/content";
+import {
+  BASE_FILE,
+  CVS_DIR,
+  parseProfile,
+  profile,
+} from "@portfolio/content/master";
+import { parseMarkdown } from "@portfolio/content/read";
 import { ui } from "@/content/ui";
-import { locales } from "@/i18n/config";
-import { isLocalized } from "@/i18n/localize";
 
 /** Visit every string in a content tree, with a readable path for errors. */
 function walkStrings(
@@ -118,12 +121,12 @@ describe("content", () => {
       assert.equal(new URL(url).protocol, "https:", `${url} must use https`);
   });
 
-  test("project images exist in public/", () => {
+  test("project images exist in apps/web/public/", () => {
     for (const project of profile.projects)
       if (project.image)
         assert.ok(
-          existsSync(path.join("public", project.image.src)),
-          `${project.id}: ${project.image.src} not found in public/`,
+          existsSync(path.join("apps", "web", "public", project.image.src)),
+          `${project.id}: ${project.image.src} not found in apps/web/public/`,
         );
   });
 
