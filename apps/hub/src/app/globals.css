@@ -6,8 +6,17 @@
 @import "@fontsource/source-sans-3/700.css";
 @import "@portfolio/ui/theme.css";
 @source "../**/*.{ts,tsx}";
-@source "../../../packages/ui/src/**/*.{ts,tsx}";
-@source "../../../packages/documents/src/templates/**/*.{ts,tsx}";
+@source "../../../../packages/ui/src/**/*.{ts,tsx}";
+@source "../../../../packages/documents/src/templates/**/*.{ts,tsx}";
+
+.print-document h1,
+.print-document h2,
+.print-document h3,
+.print-document p,
+.print-document li,
+.print-document dd {
+  text-wrap: normal;
+}
 
 :root {
   --font-display:

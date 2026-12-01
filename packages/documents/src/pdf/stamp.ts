@@ -12,14 +12,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CV_PUBLIC_DIR, cvFileName, locales } from "@portfolio/content";
 
-const require = createRequire(import.meta.url);
+const packageJsonExists = (dir: string) =>
+  existsSync(path.join(dir, "packages", "documents", "package.json"));
 
 function findRepoRoot(): string {
   const start = path.dirname(fileURLToPath(import.meta.url));
   for (const base of [start, process.cwd()]) {
     let dir = path.resolve(base);
     for (let i = 0; i < 8; i++) {
-      if (existsSync(path.join(dir, "packages", "documents", "package.json"))) {
+      if (packageJsonExists(dir)) {
         return dir;
       }
       const parent = path.dirname(dir);
@@ -30,13 +31,43 @@ function findRepoRoot(): string {
   return path.resolve(start, "..", "..", "..", "..");
 }
 
+export const REPO_ROOT = findRepoRoot();
+
+export function resolveSourceSansDir(): string {
+  const candidates = [
+    path.join(REPO_ROOT, "node_modules", "@fontsource", "source-sans-3"),
+    path.join(
+      REPO_ROOT,
+      "apps",
+      "hub",
+      "node_modules",
+      "@fontsource",
+      "source-sans-3",
+    ),
+    path.join(
+      REPO_ROOT,
+      "packages",
+      "documents",
+      "node_modules",
+      "@fontsource",
+      "source-sans-3",
+    ),
+  ];
+  for (const dir of candidates) {
+    if (existsSync(path.join(dir, "package.json"))) return dir;
+  }
+  const pkgSpec = ["@fontsource", "source-sans-3", "package.json"].join("/");
+  return path.dirname(
+    createRequire(path.join(REPO_ROOT, "package.json")).resolve(pkgSpec),
+  );
+}
+
 export function getSourceSansVersion(): string {
-  const pkgPath = require.resolve("@fontsource/source-sans-3/package.json");
+  const pkgPath = path.join(resolveSourceSansDir(), "package.json");
   const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { version: string };
   return pkg.version;
 }
 
-export const REPO_ROOT = findRepoRoot();
 const packageDir = path.join(REPO_ROOT, "packages", "documents");
 export const PUBLIC_CV_DIR = path.join(
   REPO_ROOT,

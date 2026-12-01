@@ -23,6 +23,7 @@
     "test": "tsx --test --test-reporter=spec \"tests/**/*.test.ts\"",
     "test:visual": "node scripts/test-visual-docker.mjs",
     "test:a11y": "playwright test tests/visual/a11y.spec.ts",
+    "test:e2e": "node scripts/test-hub-e2e.mjs",
     "check": "npm run lint && npm run typecheck && npm test",
     "tracker": "tsx tracker/server.tsx"
   },

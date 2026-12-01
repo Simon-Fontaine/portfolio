@@ -631,7 +631,7 @@ export function DocumentStudio({
         {/* WYSIWYG Live A4 Preview Pane */}
         <div
           data-testid="a4-preview-pane"
-          className="overflow-auto rounded-tile border border-border bg-neutral-200/70 p-4 dark:bg-neutral-900/60"
+          className="print-document overflow-auto rounded-tile border border-border bg-neutral-200/70 p-4 text-doc-ink dark:bg-neutral-900/60"
         >
           <A4PreviewFrame
             preset={doc.kind}

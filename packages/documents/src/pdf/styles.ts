@@ -1,14 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindPostcss from "@tailwindcss/postcss";
 import postcss from "postcss";
-import { getSourceSansVersion } from "./stamp";
+import { getSourceSansVersion, resolveSourceSansDir } from "./stamp";
 
 export { getSourceSansVersion };
-
-const require = createRequire(import.meta.url);
 
 function resolveDocumentsSrcDir(): string {
   const start = path.dirname(fileURLToPath(import.meta.url));
@@ -58,9 +55,7 @@ let cachedTailwindCss: Promise<string> | null = null;
  */
 export function getDocumentFontsCss(): string {
   if (cachedFontsCss) return cachedFontsCss;
-  const pkgDir = path.dirname(
-    require.resolve("@fontsource/source-sans-3/package.json"),
-  );
+  const pkgDir = resolveSourceSansDir();
   const rules = FONT_FACES.map(({ subset, range, weight, style }) => {
     const file = path.join(
       pkgDir,
