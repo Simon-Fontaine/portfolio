@@ -41,5 +41,15 @@
         "organizeImports": "on"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["tracker/**"],
+      "linter": {
+        "domains": {
+          "next": "none"
+        }
+      }
+    }
+  ]
 }

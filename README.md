@@ -1,7 +1,8 @@
 # simonfontaine.com
 
 Bilingual (French / English) portfolio of Simon Fontaine, plus a **document
-generator** for tailored CVs and cover letters. The website and the CVs read
+generator** for tailored CVs and cover letters, and a local **job-search
+tracker** that produces the report for the Forem. The website and the CVs read
 the same master profile, but are otherwise independent.
 
 **Stack:** Next.js 16 (App Router, static pages) · React 19 · TypeScript ·
@@ -23,6 +24,7 @@ npm run dev        # generates the CVs, then starts http://localhost:3000
 | `npm run doc -- all` | Generate every CV variant and cover letter into `out/` (see below) |
 | `npm run build`      | Generate the CVs and build the production site                     |
 | `npm start`          | Serve the production build                                         |
+| `npm run tracker`    | Open the job-search tracker on http://localhost:4310 (see below)   |
 | `npm run check`      | Lint + type-check + tests (run this before pushing)                |
 | `npm run format`     | Auto-format and auto-fix lint issues                               |
 
@@ -225,6 +227,67 @@ phone number in any file that would be committed). Do not put the number in
 - **Boundaries:** a test fails if `src/` imports `documents/`, or if
   `documents/` imports website components or `ui.ts`.
 
+## Job-search tracker
+
+`tracker/` is a small local app to keep track of applications and to prove to
+the Forem that I am actively looking for work. It runs on this computer only.
+
+```sh
+npm run tracker    # opens http://localhost:4310 (add -- --no-open to skip the browser)
+```
+
+The interface is in French, like the data and the report.
+
+| Page | What it does |
+| --- | --- |
+| **Candidatures** | Totals, a to-do list, what is coming up, and every application (filters, search). Each application has a dated timeline: acknowledgment, invitation, test, interview, follow-up, refusal… |
+| **Autres démarches** | Forem appointments and sessions, training, tests, recruiter contacts. |
+| **Relevé Forem** | The report for a period: preview, **PDF** (A4 landscape, same font as the CVs, numbered pages), **Excel** (two sheets, real dates, filters) and a JSON copy of the data. |
+
+### Data
+
+Everything is in `private/job-search.json` (git-ignored, like the letters).
+It is read and validated on every page, so it can also be edited by hand: a
+bad date, an unknown field or a typo in a status is reported with the record
+and the field. Saves are atomic, and the file is copied to `private/backups/`
+before the first change of each day (60 days kept). `private/` is not in git:
+back it up with your other files.
+
+Worked out, never stored:
+
+- **Acknowledgment date**: the first "Accusé de réception" step. **Employer
+  response date**: the first real answer (reply, invitation, test, interview,
+  offer or refusal).
+- **Repeat applications**: the same company is recognised despite case,
+  accents, brackets and legal forms ("Acme S.A. (Wavre)" = "ACME").
+- **To do**: open applications without news for 21 days, reminders whose date
+  or month has come, and anything marked "à vérifier".
+
+Adding a step moves the status on when it is the latest one (interview → "En
+cours", refusal → "Refusée", offer → "Offre reçue"). The status can still be
+changed by hand. Notes, reminders and "à vérifier" never appear in the report.
+
+### Edge cases
+
+| Situation | How to record it |
+| --- | --- |
+| Date unknown or uncertain | `08/2026` if only the month is known; add `?` if it is a guess (`09/08/2026 ?`). The report explains both. |
+| Applying again to the same company | Allowed. The list shows "2e candidature ici" and links the others. The same company **and** position asks for confirmation first (probably entered twice). |
+| Never delivered (bounced email, broken form) | Status "Non transmise (erreur)" and a "Non remise" step saying what happened. It stays in the report: it was a real attempt. |
+| No answer at all | Stays "Envoyée, en attente" and shows in "À faire" after three weeks. "Classée sans réponse" closes it. |
+| A recruiter contacted me first | Type "Approche d'un recruteur", dated from the first contact. A contact about no job in particular goes in "Autres démarches". |
+| "Get back to me in December" | Status "En suspens", "À relancer le" `12/2026`: it shows in "À faire" from 1 December. |
+| Missing information | Write it in "À vérifier": highlighted in the app, never printed. |
+| An interview is planned | Add the step with its future date: it shows under "À venir". |
+
+### Privacy
+
+The server listens on 127.0.0.1 only, answers only to `localhost` host names
+(no DNS rebinding) and refuses forms sent from another website (`Origin` and
+`Sec-Fetch-Site` checks), so no page open in the browser can change the data.
+It makes no external requests: the fonts come from `node_modules`. `npm test`
+checks that the data file and its backups are git-ignored.
+
 ## Languages
 
 French is the default. `/` redirects to `/fr` or `/en` based on the browser's
@@ -294,9 +357,19 @@ documents/                standalone PDF generator (nothing in src/ imports it)
   engine/         reading, validating and applying variants and letters; templates for `new`
   render/         react-pdf layouts: CV, letter, shared header and fonts
   cli.ts          npm run cv / npm run doc
+tracker/                  local job-search tracker (nothing in src/ imports it)
+  dates.ts        partial and uncertain dates ("2026-08", "2026-08-09?")
+  model.ts        records, French labels, validation, what is worked out (reminders, repeats, totals)
+  store.ts        the JSON file: validated reads, atomic writes, daily backups
+  report.ts       the Forem report as rows, shared by the page, the PDF and Excel
+  export/         PDF (react-pdf) and a dependency-free .xlsx writer
+  ui/             server-rendered pages and the stylesheet
+  server.tsx      npm run tracker
 private/letters/          your cover letters (git-ignored)
+private/job-search.json   your applications and other job-search steps (git-ignored)
+private/backups/          one copy of it per day (git-ignored)
 out/                      generated CVs and letters (git-ignored)
-tests/                    content integrity, i18n, documents
+tests/                    content integrity, i18n, documents, tracker
 ```
 
 ## Quality and deployment

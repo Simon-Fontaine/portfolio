@@ -13,7 +13,8 @@
     "format": "biome check --write",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "tsx --test --test-reporter=spec \"tests/**/*.test.ts\"",
-    "check": "npm run lint && npm run typecheck && npm test"
+    "check": "npm run lint && npm run typecheck && npm test",
+    "tracker": "tsx tracker/server.tsx"
   },
   "dependencies": {
     "@getpapillon/papicons": "^0.2.3",
