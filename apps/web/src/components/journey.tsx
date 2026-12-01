@@ -116,7 +116,7 @@ function Steps({
   return (
     <div className="relative pl-3.5">
       <span
-        className="absolute inset-y-2 left-0 w-0.5 overflow-hidden rounded-[1px] bg-border"
+        className="absolute inset-y-2 left-0 w-0.5 overflow-hidden rounded-full bg-border"
         aria-hidden="true"
       >
         <span

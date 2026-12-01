@@ -21,14 +21,39 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Lint, type-check and test (content, i18n, CV rendering)
+      - name: Lint, type-check and unit tests
         run: npm run check
       - run: npm audit --audit-level=moderate
-      - name: Build (also generates both CVs)
+      - name: Build public portfolio (apps/web)
         run: npm run build
-      - name: Upload the generated CVs
+      - name: Upload built apps/web for visual tests
         uses: actions/upload-artifact@v4
         with:
-          name: cv
-          path: apps/web/public/cv/*.pdf
+          name: web-build
+          path: |
+            apps/web/.next
+            apps/web/public/cv
           if-no-files-found: error
+
+  visual:
+    needs: verify
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.59.1-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-build
+          path: .
+      - name: Visual regression and axe accessibility checks (Linux)
+        run: npm run test:visual
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/

@@ -9,9 +9,9 @@ import { readingColumn } from "@/lib/styles";
  */
 export function Timeline({ children }: { children: ReactNode }) {
   return (
-    <div className="timeline-track relative [--line:0.375rem] before:absolute before:top-2 before:bottom-0 before:left-[var(--line)] before:w-0.5 before:rounded-[1px] before:bg-border before:content-[''] md:[--date:8.5rem] md:[--line:calc(var(--date)+1.5rem)]">
+    <div className="timeline-track relative [--line:0.375rem] before:absolute before:top-2 before:bottom-0 before:left-[var(--line)] before:w-0.5 before:rounded-full before:bg-border before:content-[''] md:[--date:8.5rem] md:[--line:calc(var(--date)+1.5rem)]">
       <span
-        className="timeline-fill absolute top-2 bottom-0 left-[var(--line)] hidden w-0.5 origin-top rounded-[1px] bg-accent"
+        className="timeline-fill absolute top-2 bottom-0 left-[var(--line)] hidden w-0.5 origin-top rounded-full bg-accent"
         aria-hidden="true"
       />
       <ol className="grid gap-12">{children}</ol>
