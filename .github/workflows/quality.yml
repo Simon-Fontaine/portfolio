@@ -32,10 +32,13 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: app-builds
+          include-hidden-files: true
           path: |
             apps/web/.next
+            !apps/web/.next/cache
             apps/web/public/cv
             apps/hub/.next
+            !apps/hub/.next/cache
           if-no-files-found: error
 
   visual-and-e2e:
