@@ -645,10 +645,7 @@ describe("core: safe v1 migration, honest provenance, --originals-dir subfolders
 
           // Verify minor fixes: Easi nextActionNote, Leonardo duplicate reference cleared, Guide Social letter.
           const easiDetail = getApplicationDetail(ctx, 1);
-          assert.equal(
-            easiDetail?.nextActionNote,
-            "Recontacter M. Dupont",
-          );
+          assert.equal(easiDetail?.nextActionNote, "Recontacter M. Dupont");
 
           const gsDetail = getApplicationDetail(ctx, 2);
           const gsLetter = gsDetail?.documents.find((d) => d.kind === "letter");
