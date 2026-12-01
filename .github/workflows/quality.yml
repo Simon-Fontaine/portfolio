@@ -26,6 +26,8 @@ jobs:
       - run: npm audit --audit-level=moderate
       - name: Build public portfolio (apps/web)
         run: npm run build
+      - name: Build local job-hunting hub (apps/hub)
+        run: npm -w @portfolio/hub run build
       - name: Upload built apps/web for visual tests
         uses: actions/upload-artifact@v4
         with:

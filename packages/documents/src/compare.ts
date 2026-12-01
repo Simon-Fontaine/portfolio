@@ -13,14 +13,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { formatDate } from "../../../tracker/dates";
 import {
-  buildReport,
-  defaultPeriod,
-  periodLabel,
-  UNCERTAIN_NOTE,
-} from "../../../tracker/report";
-import { Store } from "../../../tracker/store";
+  buildForemReport,
+  defaultForemPeriod,
+  openHubDb,
+  toForemPdfData,
+} from "../../core/src/index";
 import { EXAMPLES_DIR, loadLetterFile, loadLetters } from "./engine/letter";
 import type { PrivateDetails } from "./engine/types";
 import { loadVariants } from "./engine/variant";
@@ -466,42 +464,15 @@ async function closeRasterPage() {
   await page?.close();
 }
 
-function buildForemDataFromTracker(): ForemReportData {
-  const store = new Store();
-  const data = store.read();
-  const period = defaultPeriod(data, "2026-12-01");
-  const report = buildReport(data, period, "2026-12-01");
-  return {
-    owner: report.owner,
-    periodText: periodLabel(report.period),
-    generatedFormatted: formatDate(report.generated),
-    summary: report.summary,
-    applications: report.applications.map((r) => ({
-      number: r.number,
-      date: r.date,
-      dateFormatted: formatDate(r.date),
-      company: r.company,
-      location: r.location,
-      contact: r.contact,
-      position: r.position,
-      kind: r.kind,
-      channel: r.channel,
-      reference: r.reference,
-      acknowledgedFormatted: formatDate(r.acknowledged) || undefined,
-      respondedFormatted: formatDate(r.responded) || undefined,
-      status: r.status,
-      timeline: r.timeline,
-    })),
-    activities: report.activities.map((r) => ({
-      dateFormatted: formatDate(r.date),
-      kind: r.kind,
-      organisation: r.organisation,
-      title: r.title,
-      detail: r.detail,
-      outcome: r.outcome,
-    })),
-    uncertainNote: report.hasUncertainDates ? UNCERTAIN_NOTE : undefined,
-  };
+function buildForemDataFromHub(): ForemReportData {
+  const ctx = openHubDb();
+  try {
+    const period = defaultForemPeriod(ctx, "2026-12-01");
+    const report = buildForemReport(ctx, period, "2026-12-01");
+    return toForemPdfData(report, false);
+  } finally {
+    ctx.close();
+  }
 }
 
 function checkSummary(entry: ComparisonEntry) {
@@ -686,7 +657,7 @@ async function main() {
   );
   if (existsSync(foremBaseline)) {
     const oldPdf = readFileSync(foremBaseline);
-    const newPdf = await renderForemReportHtmlPdf(buildForemDataFromTracker());
+    const newPdf = await renderForemReportHtmlPdf(buildForemDataFromHub());
     await addEntry({
       id: "forem-report",
       category: "Forem Report",

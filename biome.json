@@ -44,7 +44,7 @@
   },
   "overrides": [
     {
-      "includes": ["tracker/**", "packages/**", "tests/**", "scripts/**"],
+      "includes": ["packages/**", "tests/**", "scripts/**"],
       "linter": {
         "domains": {
           "next": "none"

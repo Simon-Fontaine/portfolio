@@ -10,9 +10,8 @@
     "packages/**/*.tsx",
     "tests/**/*.ts",
     "tests/**/*.tsx",
-    "tracker/**/*.ts",
-    "tracker/**/*.tsx",
-    "playwright.config.ts"
+    "playwright.config.ts",
+    "playwright.hub.config.ts"
   ],
   "exclude": ["node_modules", "apps/**/.next"]
 }
