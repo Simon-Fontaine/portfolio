@@ -15,6 +15,9 @@ import { ContentError, parseCvVariants, parseProfile } from "./schema";
 import type { Profile } from "./types";
 
 function resolveDataDir(): string {
+  // Tests point the hub at a copy, so they never rewrite the real files.
+  const override = process.env.PORTFOLIO_CONTENT_DIR?.trim();
+  if (override) return path.resolve(override);
   const starts = [path.dirname(fileURLToPath(import.meta.url)), process.cwd()];
   for (const start of starts) {
     let dir = path.resolve(/* turbopackIgnore: true */ start);

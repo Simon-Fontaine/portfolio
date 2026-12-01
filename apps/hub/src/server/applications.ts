@@ -29,6 +29,7 @@ import {
   applicationPatch,
   eventInput,
   eventPatch,
+  parsePatch,
 } from "./validation";
 
 export interface ApplicationListItem {
@@ -185,7 +186,7 @@ export function createApplication(ctx: HubContext, input: ApplicationInput) {
 }
 
 export function updateApplication(ctx: HubContext, id: number, patch: unknown) {
-  const data = applicationPatch.parse(patch);
+  const data = parsePatch(applicationPatch, patch);
   ctx.db
     .update(applications)
     .set({ ...data, updatedAt: nowIso() })
@@ -250,7 +251,7 @@ export function addEvent(ctx: HubContext, input: unknown) {
 }
 
 export function updateEvent(ctx: HubContext, id: number, patch: unknown) {
-  const data = eventPatch.parse(patch);
+  const data = parsePatch(eventPatch, patch);
   ctx.db
     .update(events)
     .set({ ...data, updatedAt: nowIso() })

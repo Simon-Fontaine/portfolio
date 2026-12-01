@@ -3,7 +3,7 @@ import { desc, eq, isNull } from "drizzle-orm";
 import { nowIso } from "./dates";
 import type { HubContext } from "./db";
 import { activities } from "./schema";
-import { activityInput, activityPatch } from "./validation";
+import { activityInput, activityPatch, parsePatch } from "./validation";
 
 export function listActivities(ctx: HubContext) {
   return ctx.db
@@ -25,7 +25,7 @@ export function createActivity(ctx: HubContext, input: unknown) {
 }
 
 export function updateActivity(ctx: HubContext, id: number, patch: unknown) {
-  const data = activityPatch.parse(patch);
+  const data = parsePatch(activityPatch, patch);
   ctx.db
     .update(activities)
     .set({ ...data, updatedAt: nowIso() })

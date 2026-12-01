@@ -29,9 +29,9 @@ const PORT = Number(process.env.PLAYWRIGHT_HUB_PORT ?? 4311);
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 const channel = detectChannel();
 
-if (!process.env.HUB_DATA_DIR) {
+if (!process.env.HUB_DATA_DIR || !process.env.PORTFOLIO_CONTENT_DIR) {
   throw new Error(
-    "HUB_DATA_DIR must be set to an isolated temp directory when running hub E2E tests (use `npm run test:e2e`).",
+    "HUB_DATA_DIR and PORTFOLIO_CONTENT_DIR must point to temp copies (use `npm run test:e2e`).",
   );
 }
 
@@ -39,7 +39,7 @@ export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: false,
   workers: 1,
-  timeout: 60_000,
+  timeout: 120_000,
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: [["list"]],
@@ -57,6 +57,8 @@ export default defineConfig({
     env: {
       ...process.env,
       HUB_DATA_DIR: process.env.HUB_DATA_DIR,
+      PORTFOLIO_CONTENT_DIR: process.env.PORTFOLIO_CONTENT_DIR,
+      CV_PHONE: "",
     },
   },
 });

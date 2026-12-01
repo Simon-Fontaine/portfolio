@@ -10,7 +10,7 @@ if [ -z "$STAGED" ]; then
   exit 0
 fi
 
-NEEDS_CV=$(printf '%s\n' "$STAGED" | grep -E '^(packages/content/(data|src)/|apps/hub/src/documents/(templates|pdf)/|packages/ui/src/theme\.css|package-lock\.json|apps/web/public/cv/|apps/hub/cv-stamp\.json)' || true)
+NEEDS_CV=$(printf '%s\n' "$STAGED" | grep -E '^(packages/content/data/|packages/content/src/(format|cv-spec).ts|packages/content/src/i18n/|apps/hub/src/documents/(templates|pdf)/|packages/ui/src/theme\.css|package-lock\.json|apps/web/public/cv/|apps/hub/cv-stamp\.json)' || true)
 
 if [ -z "$NEEDS_CV" ]; then
   exit 0

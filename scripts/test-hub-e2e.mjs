@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,7 +20,16 @@ if (!existsSync(hubBuildId)) {
 }
 
 const tempDataDir = mkdtempSync(path.join(os.tmpdir(), "portfolio-hub-e2e-"));
-console.log(`Running Hub E2E tests with isolated HUB_DATA_DIR=${tempDataDir}`);
+// Profile and variant edits go to a copy of the git-tracked content.
+const tempContentDir = mkdtempSync(
+  path.join(os.tmpdir(), "portfolio-content-e2e-"),
+);
+cpSync(path.join(root, "packages", "content", "data"), tempContentDir, {
+  recursive: true,
+});
+console.log(
+  `Hub E2E: HUB_DATA_DIR=${tempDataDir} PORTFOLIO_CONTENT_DIR=${tempContentDir}`,
+);
 
 try {
   const result = spawnSync(
@@ -38,6 +47,7 @@ try {
       env: {
         ...process.env,
         HUB_DATA_DIR: tempDataDir,
+        PORTFOLIO_CONTENT_DIR: tempContentDir,
       },
     },
   );
@@ -45,6 +55,7 @@ try {
 } finally {
   try {
     rmSync(tempDataDir, { recursive: true, force: true });
+    rmSync(tempContentDir, { recursive: true, force: true });
   } catch {
     // Ignore transient file lock on Windows after server shutdown.
   }

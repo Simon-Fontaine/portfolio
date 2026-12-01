@@ -74,25 +74,35 @@ const url = z
     }
   });
 
-export const applicationInput = z.object({
+const applicationFields = {
   company: requiredText(200),
-  position: z.string().trim().max(300).default(""),
+  position: z.string().trim().max(300),
   location: optionalText(200),
   contact: optionalText(300),
-  kind: z.enum(APPLICATION_KINDS).default("offer"),
-  channel: z.enum(CHANNELS).nullish().default(null),
-  language: z.enum(LANGUAGES).default("fr"),
+  kind: z.enum(APPLICATION_KINDS),
+  channel: z.enum(CHANNELS).nullish(),
+  language: z.enum(LANGUAGES),
   offerUrl: url,
   reference: optionalText(200),
   offerText: optionalText(50_000),
   date,
-  status: z.enum(APPLICATION_STATUSES).default("draft"),
+  status: z.enum(APPLICATION_STATUSES),
   nextActionAt: optionalDate,
   nextActionNote: optionalText(300),
   notes: optionalText(5000),
+};
+
+export const applicationInput = z.object({
+  ...applicationFields,
+  position: applicationFields.position.default(""),
+  kind: applicationFields.kind.default("offer"),
+  channel: applicationFields.channel.default(null),
+  language: applicationFields.language.default("fr"),
+  status: applicationFields.status.default("draft"),
 });
 export type ApplicationInput = z.input<typeof applicationInput>;
-export const applicationPatch = applicationInput.partial();
+/** No defaults here: a patch must never reset a field it does not mention. */
+export const applicationPatch = z.object(applicationFields).partial();
 
 export const eventInput = z.object({
   applicationId: z.number().int().positive(),
@@ -104,16 +114,20 @@ export const eventInput = z.object({
 });
 export const eventPatch = eventInput.omit({ applicationId: true }).partial();
 
-export const activityInput = z.object({
+const activityFields = {
   date,
-  kind: z.enum(ACTIVITY_KINDS).default("other"),
+  kind: z.enum(ACTIVITY_KINDS),
   organisation: requiredText(200),
   title: requiredText(300),
   detail: optionalText(1000),
   outcome: optionalText(1000),
   notes: optionalText(5000),
+};
+export const activityInput = z.object({
+  ...activityFields,
+  kind: activityFields.kind.default("other"),
 });
-export const activityPatch = activityInput.partial();
+export const activityPatch = z.object(activityFields).partial();
 
 export const settingsInput = z.object({
   ownerName: requiredText(200),
@@ -164,6 +178,18 @@ export const snippetInput = z.object({
   title: requiredText(120),
   text: requiredText(5000),
 });
+
+/** Parse a patch and keep only the keys that were actually sent. */
+export function parsePatch<T extends z.ZodType>(
+  schema: T,
+  input: unknown,
+): Partial<z.output<T>> {
+  const data = schema.parse(input) as Record<string, unknown>;
+  const sent = new Set(Object.keys((input ?? {}) as object));
+  return Object.fromEntries(
+    Object.entries(data).filter(([key]) => sent.has(key)),
+  ) as Partial<z.output<T>>;
+}
 
 /** First problem, phrased for a toast. */
 export function firstIssue(error: unknown): string {

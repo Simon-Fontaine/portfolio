@@ -72,7 +72,10 @@ export function publicCvInputPaths(): string[] {
   return [
     path.join(CONTENT_DIR, "data", "profile.json"),
     path.join(CONTENT_DIR, "data", "cv-variants.json"),
-    ...collectFiles(path.join(CONTENT_DIR, "src")),
+    // Only the content code that changes what is printed (not the loaders).
+    path.join(CONTENT_DIR, "src", "format.ts"),
+    path.join(CONTENT_DIR, "src", "cv-spec.ts"),
+    ...collectFiles(path.join(CONTENT_DIR, "src", "i18n")),
     ...collectFiles(path.join(DOCUMENTS_SRC_DIR, "templates")),
     ...collectFiles(path.join(DOCUMENTS_SRC_DIR, "pdf")),
     THEME_CSS,

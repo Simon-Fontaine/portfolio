@@ -38,6 +38,7 @@ import {
   getFile,
   getToday,
   inspectBackup,
+  listActivities,
   listBackups,
   markAsSent,
   openHub,
@@ -46,6 +47,8 @@ import {
   restoreBackup,
   safeFilename,
   setApplicationDeleted,
+  updateActivity,
+  updateApplication,
   updateDocument,
   updateSettings,
 } from "../apps/hub/src/server";
@@ -269,6 +272,39 @@ describe("application lifecycle", () => {
       assert.ok(
         today.stale.some((i) => i.href === `/applications/${first.id}`),
       );
+    } finally {
+      ctx.close();
+    }
+  });
+});
+
+describe("patches", () => {
+  test("a partial update never resets fields it does not mention", () => {
+    const ctx = openMemoryHub();
+    try {
+      const { id } = createApplication(ctx, {
+        company: "X",
+        date: "2026-10-01",
+        status: "in_progress",
+        kind: "agency",
+        language: "en",
+        channel: "Indeed",
+      });
+      updateApplication(ctx, id, { notes: "Une note" });
+      const app = getApplication(ctx, id);
+      assert.equal(app?.status, "in_progress");
+      assert.equal(app?.kind, "agency");
+      assert.equal(app?.language, "en");
+      assert.equal(app?.channel, "Indeed");
+      assert.equal(app?.notes, "Une note");
+      const act = createActivity(ctx, {
+        date: "2026-10-02",
+        kind: "session",
+        organisation: "Forem",
+        title: "Séance",
+      });
+      updateActivity(ctx, act.id, { outcome: "Présent" });
+      assert.equal(listActivities(ctx)[0].kind, "session");
     } finally {
       ctx.close();
     }
