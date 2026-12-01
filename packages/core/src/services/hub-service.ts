@@ -122,6 +122,9 @@ export function updateSettings(ctx: HubContext, input: unknown) {
   if (data.defaultLanguage !== undefined) {
     patch.defaultLanguage = data.defaultLanguage;
   }
+  if (data.backupMirrorDir !== undefined) {
+    patch.backupMirrorDir = data.backupMirrorDir;
+  }
   ctx.db.update(settings).set(patch).where(eq(settings.id, 1)).run();
   return getSettings(ctx);
 }
@@ -800,7 +803,9 @@ export function createDocument(ctx: HubContext, input: unknown) {
       slug: data.slug ?? null,
       contentJson: data.contentJson,
       locked: false,
-      reconstructed: false,
+      provenance: data.provenance,
+      provenanceSource: data.provenanceSource ?? null,
+      provenanceNote: data.provenanceNote ?? null,
       createdAt: now,
       updatedAt: now,
     })
@@ -969,12 +974,15 @@ export function markApplicationAsApplied(
         .set({
           applicationId: app.id,
           locked: true,
+          provenance: "original",
+          provenanceSource: "Hub Document Studio",
           sentAt: now,
           ...(art
             ? {
                 pdfRelPath: art.relPath,
                 pdfSha256: art.sha256,
                 pdfSizeBytes: art.sizeBytes,
+                originalFileMtime: now,
                 frozenProfileJson:
                   art.frozenProfileJson ?? doc.frozenProfileJson,
               }
@@ -995,8 +1003,9 @@ export function markApplicationAsApplied(
           fileSha256: art?.sha256 ?? doc.pdfSha256 ?? null,
           sizeBytes: art?.sizeBytes ?? doc.pdfSizeBytes ?? null,
           originalFileMtime: now,
-          reconstructed: false,
-          missingOriginal: false,
+          provenance: "original",
+          provenanceSource: "Hub Document Studio",
+          provenanceNote: null,
           sentAt: sentDay,
           createdAt: now,
         })
@@ -1015,8 +1024,9 @@ export function markApplicationAsApplied(
           fileSha256: ex.stored.sha256,
           sizeBytes: ex.stored.sizeBytes,
           originalFileMtime: now,
-          reconstructed: false,
-          missingOriginal: false,
+          provenance: "original",
+          provenanceSource: "Hub Mark as Applied attachment",
+          provenanceNote: null,
           sentAt: sentDay,
           createdAt: now,
         })

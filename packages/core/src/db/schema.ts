@@ -66,6 +66,13 @@ export const ATTACHMENT_KINDS = [
 ] as const;
 export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 
+export const PROVENANCE_VALUES = [
+  "original",
+  "reconstructed",
+  "missing",
+] as const;
+export type DocumentProvenance = (typeof PROVENANCE_VALUES)[number];
+
 export const DATE_PRECISIONS = ["day", "month", "year"] as const;
 export const LANGUAGES = ["fr", "en"] as const;
 export type HubLanguage = (typeof LANGUAGES)[number];
@@ -79,6 +86,9 @@ export const settings = sqliteTable("settings", {
   defaultLanguage: text("default_language", { enum: LANGUAGES })
     .notNull()
     .default("fr"),
+  backupMirrorDir: text("backup_mirror_dir"),
+  lastBackupAt: text("last_backup_at"),
+  lastMirrorBackupAt: text("last_mirror_backup_at"),
   updatedAt: text("updated_at").notNull(),
 });
 
@@ -225,9 +235,11 @@ export const documents = sqliteTable(
     contentJson: text("content_json").notNull(),
     frozenProfileJson: text("frozen_profile_json"),
     locked: integer("locked", { mode: "boolean" }).notNull().default(false),
-    reconstructed: integer("reconstructed", { mode: "boolean" })
+    provenance: text("provenance", { enum: PROVENANCE_VALUES })
       .notNull()
-      .default(false),
+      .default("reconstructed"),
+    provenanceSource: text("provenance_source"),
+    provenanceNote: text("provenance_note"),
     sentAt: text("sent_at"),
     pdfRelPath: text("pdf_rel_path"),
     pdfSha256: text("pdf_sha256"),
@@ -259,12 +271,11 @@ export const sentAttachments = sqliteTable(
     fileSha256: text("file_sha256"),
     sizeBytes: integer("size_bytes"),
     originalFileMtime: text("original_file_mtime"),
-    reconstructed: integer("reconstructed", { mode: "boolean" })
+    provenance: text("provenance", { enum: PROVENANCE_VALUES })
       .notNull()
-      .default(false),
-    missingOriginal: integer("missing_original", { mode: "boolean" })
-      .notNull()
-      .default(false),
+      .default("reconstructed"),
+    provenanceSource: text("provenance_source"),
+    provenanceNote: text("provenance_note"),
     sentAt: text("sent_at").notNull(),
     createdAt: text("created_at").notNull(),
   },

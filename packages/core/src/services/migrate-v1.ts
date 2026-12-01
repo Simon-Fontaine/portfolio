@@ -1,21 +1,18 @@
 /**
- * Lossless, idempotent, transaction-wrapped v1 → SQLite migration.
+ * Lossless, idempotent, transaction-wrapped v1 → SQLite migration with honest
+ * document provenance (`original` | `reconstructed` | `missing`).
  *
- * Reads:
- *   - `<dataDir>/job-search.json` (14 applications, 9 activities, owner info)
- *   - `<dataDir>/letters/*.md` (7 cover letters)
- *   - Original legacy `@react-pdf/renderer` PDFs from `originalsDirs`
- *     (defaulting to `<dataDir>/originals`, `<dataDir>/baseline/pdfs/cvs`,
- *     `<dataDir>/baseline/pdfs/letters`)
- *
- * Safety guarantees:
- *   1. `dryRun: true` reports everything without creating/modifying any DB row or file.
- *   2. Real run backs up `job-search.json` and `letters/` into `<dataDir>/backups/v1-pre-migration-<ts>/` first.
- *   3. Entire DB write executes inside a single SQLite transaction.
- *   4. Re-running is strictly idempotent (zero duplicates; also backfills any
- *      previously missing original attachment if supplied later via `originalsDirs`).
- *   5. Never substitutes newly regenerated PDFs for missing originals — marks
- *      any missing original clearly as `missingOriginal: true` / `reconstructed: true`.
+ * Rules:
+ *   1. Legacy PDFs from `private/baseline/pdfs/` are re-renders from current
+ *      sources — they are ALWAYS marked `provenance: "reconstructed"`, NEVER `original`.
+ *   2. Missing attachments (e.g. internship evaluations not yet supplied) are
+ *      marked `provenance: "missing"`.
+ *   3. Authentic sent files are ONLY marked `provenance: "original"` when imported
+ *      from a user-designated authentic source (`--originals-dir <path>` per-application
+ *      subfolders, `.eml`/`.msg` confirmation import, or Guide Social form confirmation).
+ *   4. `dryRun: true` reports everything without writing a single byte.
+ *   5. Real run backs up `job-search.json` and `letters/` first, wraps DB writes
+ *      in a single transaction, and is 100% idempotent.
  */
 import {
   copyFileSync,
@@ -39,6 +36,7 @@ import {
   applications,
   companies,
   contacts,
+  type DocumentProvenance,
   documents,
   EVENT_KINDS,
   events,
@@ -47,6 +45,10 @@ import {
 } from "../db/schema";
 import { storeBinaryFile } from "../files";
 import { normalizeCompanyName } from "../normalize";
+import {
+  importOriginalsFromDir,
+  type OriginalsImportReport,
+} from "./originals";
 import { rebuildSearchIndex } from "./search";
 
 const v1EventSchema = z.object({
@@ -115,20 +117,12 @@ interface ParsedV1Letter {
   rawMarkdown: string;
 }
 
-export interface OriginalFileMatch {
+interface BaselineRenderMatch {
   filename: string;
   sourcePath: string;
   sizeBytes: number;
   mtimeIso: string;
   buffer: Buffer;
-}
-
-export interface MissingOrReconstructedRecord {
-  applicationLegacyId: number | null;
-  company: string;
-  kind: "cv" | "letter" | "internship_eval";
-  expectedFilename: string;
-  reason: string;
 }
 
 export interface DataVerificationCheck {
@@ -157,7 +151,6 @@ export interface V1MigrationReport {
     sentAttachments: number;
     activities: number;
   };
-  updatedAttachments: number;
   skippedExisting: {
     applications: number;
     activities: number;
@@ -173,15 +166,11 @@ export interface V1MigrationReport {
     activities: number;
     evidence: number;
   };
-  attachedOriginals: {
-    filename: string;
-    sourcePath: string;
-    sha256: string;
-    sizeBytes: number;
-    originalFileMtime: string;
-    usedCount: number;
-  }[];
-  missingOrReconstructed: MissingOrReconstructedRecord[];
+  provenanceSummary: {
+    documents: Record<DocumentProvenance, number>;
+    sentAttachments: Record<DocumentProvenance, number>;
+  };
+  originalsImport: OriginalsImportReport | null;
   verificationChecks: DataVerificationCheck[];
 }
 
@@ -189,10 +178,15 @@ export interface MigrateV1Options {
   dryRun?: boolean;
   v1JsonPath?: string;
   lettersDir?: string;
-  originalsDirs?: string[];
+  /** Optional directory with per-application subfolders (`02-easi/`, `04-metech/`, `10-nn/`…) containing authentic sent files. */
+  originalsDir?: string;
+  originalsSourceLabel?: string;
 }
 
-const INTERNSHIP_EVAL_FILENAME = "Simon_Fontaine_Evaluation_Stage_3D-Side.pdf";
+const INTERNSHIP_EVAL_LABEL = "Évaluation de stage 3D-Side";
+const BASELINE_PROVENANCE_SOURCE = "Legacy @react-pdf baseline (2026-12-01)";
+const BASELINE_PROVENANCE_NOTE =
+  "Re-rendered from current sources; exact bytes sent to the employer may differ.";
 
 function deriveLetterPdfBaseName(id: string): string {
   const withoutDate = id.replace(/^\d{4}-\d{2}-/, "");
@@ -250,10 +244,10 @@ function loadV1Letters(lettersDir: string): ParsedV1Letter[] {
   });
 }
 
-function findOriginalPdf(
+function findBaselineRender(
   filename: string,
   searchDirs: string[],
-): OriginalFileMatch | null {
+): BaselineRenderMatch | null {
   for (const dir of searchDirs) {
     if (!existsSync(dir)) continue;
     const candidate = path.join(dir, filename);
@@ -276,9 +270,7 @@ function parseContactNameAndRole(raw: string): {
   role: string | null;
 } {
   const m = raw.trim().match(/^(.+?)\s*\(([^)]+)\)\s*$/);
-  if (m) {
-    return { name: m[1].trim(), role: m[2].trim() };
-  }
+  if (m) return { name: m[1].trim(), role: m[2].trim() };
   return { name: raw.trim(), role: null };
 }
 
@@ -312,7 +304,6 @@ function runDataVerificationChecks(
 ): DataVerificationCheck[] {
   const checks: DataVerificationCheck[] = [];
 
-  // 1. Mutualité chrétienne (both applications): 2026-11-19, jobs.cm.be, Aéropolis Schaerbeek, active
   const cmApps = v1.applications.filter(
     (a) => normalizeCompanyName(a.company) === "mutualite chretienne",
   );
@@ -338,7 +329,6 @@ function runDataVerificationChecks(
       .join(" | "),
   });
 
-  // 2. NN: spontaneous 17/11/2026, Workday portal, letter + CV + eval, New Applicant as of 01/12/2026
   const nn = v1.applications.find(
     (a) => normalizeCompanyName(a.company) === "nn",
   );
@@ -362,7 +352,6 @@ function runDataVerificationChecks(
       : "missing",
   });
 
-  // 3. Randstad: Ouvrier de production, Braine-l'Alleud, 24/11/2026, randstad.be, JN -112025-535926
   const randstad = v1.applications.find(
     (a) => normalizeCompanyName(a.company) === "randstad",
   );
@@ -426,27 +415,13 @@ export function migrateV1Data(
   const letters = loadV1Letters(lettersDir);
   const letterById = new Map(letters.map((l) => [l.id, l]));
 
-  const originalsDirs = [
-    ...(options.originalsDirs ?? []),
-    path.join(ctx.dataDir, "originals"),
+  // Legacy baseline PDFs — strictly reconstructed renders, NEVER marked `original`.
+  const baselineDirs = [
     path.join(ctx.dataDir, "baseline", "pdfs", "cvs"),
     path.join(ctx.dataDir, "baseline", "pdfs", "letters"),
   ];
 
   const verificationChecks = runDataVerificationChecks(v1);
-
-  const attachedOriginalsMap = new Map<
-    string,
-    {
-      filename: string;
-      sourcePath: string;
-      sha256: string;
-      sizeBytes: number;
-      originalFileMtime: string;
-      usedCount: number;
-    }
-  >();
-  const missingOrReconstructed: MissingOrReconstructedRecord[] = [];
 
   const insertedCounts = {
     companies: 0,
@@ -457,54 +432,33 @@ export function migrateV1Data(
     sentAttachments: 0,
     activities: 0,
   };
-  let updatedAttachments = 0;
   const skippedExisting = {
     applications: 0,
     activities: 0,
     documents: 0,
   };
 
-  // Pre-resolve and store (only when !dryRun) original PDFs.
-  const resolvedOriginals = new Map<
+  const resolvedBaselines = new Map<
     string,
     {
-      match: OriginalFileMatch;
+      match: BaselineRenderMatch;
       stored?: { relPath: string; sha256: string; sizeBytes: number };
     }
   >();
 
-  const lookupOriginal = (filename: string) => {
-    const cached = resolvedOriginals.get(filename);
+  const lookupBaseline = (filename: string) => {
+    const cached = resolvedBaselines.get(filename);
     if (cached) return cached;
-    const match = findOriginalPdf(filename, originalsDirs);
+    const match = findBaselineRender(filename, baselineDirs);
     if (!match) return null;
     const stored = dryRun
       ? undefined
-      : storeBinaryFile(ctx.dataDir, "sent", match.filename, match.buffer);
+      : storeBinaryFile(ctx.dataDir, "documents", match.filename, match.buffer);
     const entry = { match, stored };
-    resolvedOriginals.set(filename, entry);
+    resolvedBaselines.set(filename, entry);
     return entry;
   };
 
-  const trackOriginalUse = (
-    entry: NonNullable<ReturnType<typeof lookupOriginal>>,
-  ) => {
-    const existing = attachedOriginalsMap.get(entry.match.filename);
-    if (existing) {
-      existing.usedCount++;
-      return;
-    }
-    attachedOriginalsMap.set(entry.match.filename, {
-      filename: entry.match.filename,
-      sourcePath: entry.match.sourcePath,
-      sha256: entry.stored?.sha256 ?? "(dry-run)",
-      sizeBytes: entry.match.sizeBytes,
-      originalFileMtime: entry.match.mtimeIso,
-      usedCount: 1,
-    });
-  };
-
-  // Automatic backup of v1 JSON + letters before touching SQLite.
   const v1BackupDir = dryRun
     ? null
     : backupV1SourceFiles(ctx.dataDir, sourceJsonPath, lettersDir);
@@ -513,7 +467,6 @@ export function migrateV1Data(
   const linkedLetterIds = new Set<string>();
 
   const runMigrationBody = () => {
-    // 1. Settings (owner metadata)
     const ownerSinceParsed = v1.owner.since
       ? parseFuzzyDateInput(v1.owner.since)
       : null;
@@ -530,7 +483,6 @@ export function migrateV1Data(
         .run();
     }
 
-    // Track simulated companies during dry-run to report accurate insert counts.
     const existingCompanyMap = new Map(
       ctx.db
         .select()
@@ -549,7 +501,6 @@ export function migrateV1Data(
         .map((c) => `${c.companyId ?? 0}:${c.name.toLowerCase()}`),
     );
 
-    // 2. Applications + Companies + Contacts + Events + Original Sent Docs/Attachments
     for (const app of v1.applications) {
       const normalizedCo = normalizeCompanyName(app.company);
       let companyId = existingCompanyMap.get(normalizedCo)?.id ?? 0;
@@ -622,11 +573,23 @@ export function migrateV1Data(
         throw new Error(`Invalid v1 application #${app.id} date: ${app.date}`);
       }
       const parsedRemind = app.remind ? parseFuzzyDateInput(app.remind) : null;
-      const isHttpRef = Boolean(
-        app.reference && /^https?:\/\//i.test(app.reference.trim()),
-      );
 
-      // Enrich NN note with source "NN Local Website" if missing (Step 4 Req #2).
+      // Clear `reference` when it only duplicates `offerUrl` (e.g. Leonardo #14).
+      const trimmedRef = app.reference?.trim() ?? null;
+      const isHttpRef = Boolean(trimmedRef && /^https?:\/\//i.test(trimmedRef));
+      const offerUrl = isHttpRef ? trimmedRef : null;
+      const reference = isHttpRef ? null : trimmedRef;
+
+      // Next-action phrasing tailored for Easi (#2) or generic reminder.
+      let nextActionNote: string | null = null;
+      if (parsedRemind) {
+        nextActionNote =
+          normalizedCo === "easi"
+            ? "Recontacter M. Dupont"
+            : "Relancer (rappel prévu)";
+      }
+
+      // Enrich NN note with source "NN Local Website".
       let notes = app.notes ?? null;
       if (
         normalizedCo === "nn" &&
@@ -662,15 +625,14 @@ export function migrateV1Data(
               kind: app.kind,
               language: appLang,
               channel: app.channel ?? null,
-              offerUrl:
-                isHttpRef && app.reference ? app.reference.trim() : null,
-              reference: app.reference ?? null,
+              offerUrl,
+              reference,
               status: app.status,
               statusManualOverride: true,
               nextActionAt: parsedRemind?.value ?? null,
               nextActionPrecision: parsedRemind?.precision ?? null,
               nextActionUncertain: parsedRemind?.uncertain ?? false,
-              nextActionNote: parsedRemind ? "Relancer (rappel prévu)" : null,
+              nextActionNote,
               notes,
               verify: app.verify ?? null,
               createdAt: now,
@@ -682,7 +644,7 @@ export function migrateV1Data(
         }
       }
 
-      // Events (idempotent by applicationId + date + kind + note)
+      // Timeline events
       for (const ev of app.events) {
         const evDate = parseFuzzyDateInput(ev.date);
         if (!evDate) {
@@ -725,22 +687,13 @@ export function migrateV1Data(
         }
       }
 
-      // Attached original CV (for every non-draft application)
+      // CV: baseline render is strictly `reconstructed` (never `original`).
       const cvSlug = app.cv ?? "generic";
       const cvFilename = expectedCvFilename(cvSlug, appLang);
-      const cvOrig = lookupOriginal(cvFilename);
-      if (cvOrig) {
-        trackOriginalUse(cvOrig);
-      } else {
-        missingOrReconstructed.push({
-          applicationLegacyId: app.id,
-          company: app.company,
-          kind: "cv",
-          expectedFilename: cvFilename,
-          reason:
-            "Original legacy @react-pdf CV file not found in search paths",
-        });
-      }
+      const cvBaseline = lookupBaseline(cvFilename);
+      const cvProvenance: DocumentProvenance = cvBaseline
+        ? "reconstructed"
+        : "missing";
 
       const existingCvDoc = appId
         ? ctx.db
@@ -760,20 +713,6 @@ export function migrateV1Data(
       let cvDocId = existingCvDoc?.id ?? null;
       if (existingCvDoc) {
         skippedExisting.documents++;
-        if (!dryRun && existingCvDoc.reconstructed && cvOrig?.stored) {
-          ctx.db
-            .update(documents)
-            .set({
-              reconstructed: false,
-              pdfRelPath: cvOrig.stored.relPath,
-              pdfSha256: cvOrig.stored.sha256,
-              pdfSizeBytes: cvOrig.stored.sizeBytes,
-              originalFileMtime: cvOrig.match.mtimeIso,
-              updatedAt: now,
-            })
-            .where(eq(documents.id, existingCvDoc.id))
-            .run();
-        }
       } else {
         insertedCounts.documents++;
         if (!dryRun) {
@@ -792,12 +731,16 @@ export function migrateV1Data(
                 source: "v1-migration",
               }),
               locked: true,
-              reconstructed: !cvOrig,
+              provenance: cvProvenance,
+              provenanceSource: cvBaseline ? BASELINE_PROVENANCE_SOURCE : null,
+              provenanceNote: cvBaseline
+                ? BASELINE_PROVENANCE_NOTE
+                : "No CV file available; import authentic sent file via --originals-dir.",
               sentAt: parsedDate.value,
-              pdfRelPath: cvOrig?.stored?.relPath ?? null,
-              pdfSha256: cvOrig?.stored?.sha256 ?? null,
-              pdfSizeBytes: cvOrig?.stored?.sizeBytes ?? null,
-              originalFileMtime: cvOrig?.match.mtimeIso ?? null,
+              pdfRelPath: cvBaseline?.stored?.relPath ?? null,
+              pdfSha256: cvBaseline?.stored?.sha256 ?? null,
+              pdfSizeBytes: cvBaseline?.stored?.sizeBytes ?? null,
+              originalFileMtime: cvBaseline?.match.mtimeIso ?? null,
               createdAt: now,
               updatedAt: now,
             })
@@ -807,7 +750,6 @@ export function migrateV1Data(
         }
       }
 
-      // CV sent_attachment (idempotent + backfill if original later provided)
       const existingCvAtt = appId
         ? ctx.db
             .select()
@@ -816,6 +758,7 @@ export function migrateV1Data(
               and(
                 eq(sentAttachments.applicationId, appId),
                 eq(sentAttachments.kind, "cv"),
+                eq(sentAttachments.provenance, cvProvenance),
               ),
             )
             .get()
@@ -830,49 +773,29 @@ export function migrateV1Data(
               documentId: cvDocId,
               label: cvFilename,
               kind: "cv",
-              fileRelPath: cvOrig?.stored?.relPath ?? null,
-              fileSha256: cvOrig?.stored?.sha256 ?? null,
-              sizeBytes: cvOrig?.stored?.sizeBytes ?? null,
-              originalFileMtime: cvOrig?.match.mtimeIso ?? null,
-              reconstructed: !cvOrig,
-              missingOriginal: !cvOrig,
+              fileRelPath: cvBaseline?.stored?.relPath ?? null,
+              fileSha256: cvBaseline?.stored?.sha256 ?? null,
+              sizeBytes: cvBaseline?.stored?.sizeBytes ?? null,
+              originalFileMtime: cvBaseline?.match.mtimeIso ?? null,
+              provenance: cvProvenance,
+              provenanceSource: cvBaseline ? BASELINE_PROVENANCE_SOURCE : null,
+              provenanceNote: cvBaseline
+                ? BASELINE_PROVENANCE_NOTE
+                : "Original CV file not yet supplied.",
               sentAt: parsedDate.value,
               createdAt: now,
             })
             .run();
         }
-      } else if (!dryRun && existingCvAtt.missingOriginal && cvOrig?.stored) {
-        ctx.db
-          .update(sentAttachments)
-          .set({
-            fileRelPath: cvOrig.stored.relPath,
-            fileSha256: cvOrig.stored.sha256,
-            sizeBytes: cvOrig.stored.sizeBytes,
-            originalFileMtime: cvOrig.match.mtimeIso,
-            reconstructed: false,
-            missingOriginal: false,
-          })
-          .where(eq(sentAttachments.id, existingCvAtt.id))
-          .run();
-        updatedAttachments++;
       }
 
-      // Attached original Cover Letter (when linked in v1)
+      // Cover Letter: baseline render is strictly `reconstructed` (never `original`).
       if (letter) {
         const letterFilename = `${letter.name}.pdf`;
-        const letterOrig = lookupOriginal(letterFilename);
-        if (letterOrig) {
-          trackOriginalUse(letterOrig);
-        } else {
-          missingOrReconstructed.push({
-            applicationLegacyId: app.id,
-            company: app.company,
-            kind: "letter",
-            expectedFilename: letterFilename,
-            reason:
-              "Original legacy @react-pdf cover letter PDF not found in search paths",
-          });
-        }
+        const letterBaseline = lookupBaseline(letterFilename);
+        const letterProvenance: DocumentProvenance = letterBaseline
+          ? "reconstructed"
+          : "missing";
 
         const existingLetterDoc = appId
           ? ctx.db
@@ -920,12 +843,18 @@ export function migrateV1Data(
                   paragraphs: letter.paragraphs,
                 }),
                 locked: true,
-                reconstructed: !letterOrig,
+                provenance: letterProvenance,
+                provenanceSource: letterBaseline
+                  ? BASELINE_PROVENANCE_SOURCE
+                  : null,
+                provenanceNote: letterBaseline
+                  ? BASELINE_PROVENANCE_NOTE
+                  : "Original cover letter PDF not yet supplied.",
                 sentAt: parsedDate.value,
-                pdfRelPath: letterOrig?.stored?.relPath ?? null,
-                pdfSha256: letterOrig?.stored?.sha256 ?? null,
-                pdfSizeBytes: letterOrig?.stored?.sizeBytes ?? null,
-                originalFileMtime: letterOrig?.match.mtimeIso ?? null,
+                pdfRelPath: letterBaseline?.stored?.relPath ?? null,
+                pdfSha256: letterBaseline?.stored?.sha256 ?? null,
+                pdfSizeBytes: letterBaseline?.stored?.sizeBytes ?? null,
+                originalFileMtime: letterBaseline?.match.mtimeIso ?? null,
                 createdAt: now,
                 updatedAt: now,
               })
@@ -943,6 +872,7 @@ export function migrateV1Data(
                 and(
                   eq(sentAttachments.applicationId, appId),
                   eq(sentAttachments.kind, "letter"),
+                  eq(sentAttachments.provenance, letterProvenance),
                 ),
               )
               .get()
@@ -957,54 +887,86 @@ export function migrateV1Data(
                 documentId: letterDocId,
                 label: letterFilename,
                 kind: "letter",
-                fileRelPath: letterOrig?.stored?.relPath ?? null,
-                fileSha256: letterOrig?.stored?.sha256 ?? null,
-                sizeBytes: letterOrig?.stored?.sizeBytes ?? null,
-                originalFileMtime: letterOrig?.match.mtimeIso ?? null,
-                reconstructed: !letterOrig,
-                missingOriginal: !letterOrig,
+                fileRelPath: letterBaseline?.stored?.relPath ?? null,
+                fileSha256: letterBaseline?.stored?.sha256 ?? null,
+                sizeBytes: letterBaseline?.stored?.sizeBytes ?? null,
+                originalFileMtime: letterBaseline?.match.mtimeIso ?? null,
+                provenance: letterProvenance,
+                provenanceSource: letterBaseline
+                  ? BASELINE_PROVENANCE_SOURCE
+                  : null,
+                provenanceNote: letterBaseline
+                  ? BASELINE_PROVENANCE_NOTE
+                  : "Original cover letter PDF not yet supplied.",
                 sentAt: parsedDate.value,
                 createdAt: now,
               })
               .run();
           }
-        } else if (
-          !dryRun &&
-          existingLetterAtt.missingOriginal &&
-          letterOrig?.stored
-        ) {
-          ctx.db
-            .update(sentAttachments)
-            .set({
-              fileRelPath: letterOrig.stored.relPath,
-              fileSha256: letterOrig.stored.sha256,
-              sizeBytes: letterOrig.stored.sizeBytes,
-              originalFileMtime: letterOrig.match.mtimeIso,
-              reconstructed: false,
-              missingOriginal: false,
-            })
-            .where(eq(sentAttachments.id, existingLetterAtt.id))
-            .run();
-          updatedAttachments++;
         }
       }
 
-      // Internship evaluation attachment (Easi #2, NN #10, Leonardo #14)
-      if (mentionsInternshipEvaluation(app.notes, letter)) {
-        const evalOrig = lookupOriginal(INTERNSHIP_EVAL_FILENAME);
-        if (evalOrig) {
-          trackOriginalUse(evalOrig);
+      // Guide Social (#8 Data Officer): form message letter with provenance `original`
+      // from "Guide Social confirmation email 2026-11-12" (awaiting `.eml` attachment).
+      if (
+        (app.channel ?? "").toLowerCase().includes("guide social") &&
+        !letter
+      ) {
+        const gsSlug = "2026-11-guide-social-message";
+        const existingGsDoc = appId
+          ? ctx.db
+              .select()
+              .from(documents)
+              .where(
+                and(
+                  eq(documents.applicationId, appId),
+                  eq(documents.kind, "letter"),
+                  eq(documents.slug, gsSlug),
+                  isNull(documents.deletedAt),
+                ),
+              )
+              .get()
+          : undefined;
+        if (existingGsDoc) {
+          skippedExisting.documents++;
         } else {
-          missingOrReconstructed.push({
-            applicationLegacyId: app.id,
-            company: app.company,
-            kind: "internship_eval",
-            expectedFilename: INTERNSHIP_EVAL_FILENAME,
-            reason:
-              "Internship evaluation PDF not found in repo or out/ (supply path via --originals-dir to attach original)",
-          });
+          insertedCounts.documents++;
+          if (!dryRun) {
+            ctx.db
+              .insert(documents)
+              .values({
+                applicationId: appId,
+                kind: "letter",
+                version: 1,
+                lang: "fr",
+                title: "Message formulaire Guide Social (Data Officer)",
+                slug: gsSlug,
+                contentJson: JSON.stringify({
+                  source: "guide-social-form-message",
+                  channel: app.channel,
+                  company: app.company,
+                  role: app.position,
+                  date: parsedDate.value,
+                  paragraphs: [],
+                }),
+                locked: false,
+                provenance: "original",
+                provenanceSource: "Guide Social confirmation email 2026-11-12",
+                provenanceNote:
+                  "Submitted as Guide Social web form message text; attach the confirmation .eml as evidence to populate full text.",
+                sentAt: parsedDate.value,
+                createdAt: now,
+                updatedAt: now,
+              })
+              .run();
+          }
         }
+      }
 
+      // Internship evaluation: logical attachment kind `internship_eval`, supporting
+      // multiple physical files (Simon_Fontaine_Eval_Stage.pdf, Simon_Fontaine_Evaluation_Stage_3D-Side.pdf).
+      // Marked `missing` until supplied via `--originals-dir`.
+      if (mentionsInternshipEvaluation(app.notes, letter)) {
         const existingEvalAtt = appId
           ? ctx.db
               .select()
@@ -1026,58 +988,33 @@ export function migrateV1Data(
               .values({
                 applicationId: appId,
                 documentId: null,
-                label: INTERNSHIP_EVAL_FILENAME,
+                label: INTERNSHIP_EVAL_LABEL,
                 kind: "internship_eval",
-                fileRelPath: evalOrig?.stored?.relPath ?? null,
-                fileSha256: evalOrig?.stored?.sha256 ?? null,
-                sizeBytes: evalOrig?.stored?.sizeBytes ?? null,
-                originalFileMtime: evalOrig?.match.mtimeIso ?? null,
-                reconstructed: !evalOrig,
-                missingOriginal: !evalOrig,
+                fileRelPath: null,
+                fileSha256: null,
+                sizeBytes: null,
+                originalFileMtime: null,
+                provenance: "missing",
+                provenanceSource: null,
+                provenanceNote:
+                  "Physical file (Simon_Fontaine_Eval_Stage.pdf or Simon_Fontaine_Evaluation_Stage_3D-Side.pdf) not yet imported; supply via --originals-dir.",
                 sentAt: parsedDate.value,
                 createdAt: now,
               })
               .run();
           }
-        } else if (
-          !dryRun &&
-          existingEvalAtt.missingOriginal &&
-          evalOrig?.stored
-        ) {
-          ctx.db
-            .update(sentAttachments)
-            .set({
-              fileRelPath: evalOrig.stored.relPath,
-              fileSha256: evalOrig.stored.sha256,
-              sizeBytes: evalOrig.stored.sizeBytes,
-              originalFileMtime: evalOrig.match.mtimeIso,
-              reconstructed: false,
-              missingOriginal: false,
-            })
-            .where(eq(sentAttachments.id, existingEvalAtt.id))
-            .run();
-          updatedAttachments++;
         }
       }
     }
 
-    // 3. Standalone Cover Letters (not linked to any application, e.g. 2026-09-open-application)
+    // Standalone cover letters (e.g. 2026-09-open-application)
     for (const letter of letters) {
       if (linkedLetterIds.has(letter.id)) continue;
       const letterFilename = `${letter.name}.pdf`;
-      const letterOrig = lookupOriginal(letterFilename);
-      if (letterOrig) {
-        trackOriginalUse(letterOrig);
-      } else {
-        missingOrReconstructed.push({
-          applicationLegacyId: null,
-          company: "(standalone letter)",
-          kind: "letter",
-          expectedFilename: letterFilename,
-          reason:
-            "Original standalone cover letter PDF not found in search paths",
-        });
-      }
+      const letterBaseline = lookupBaseline(letterFilename);
+      const letterProvenance: DocumentProvenance = letterBaseline
+        ? "reconstructed"
+        : "missing";
 
       const existingStandalone = ctx.db
         .select()
@@ -1123,12 +1060,18 @@ export function migrateV1Data(
                 paragraphs: letter.paragraphs,
               }),
               locked: true,
-              reconstructed: !letterOrig,
+              provenance: letterProvenance,
+              provenanceSource: letterBaseline
+                ? BASELINE_PROVENANCE_SOURCE
+                : null,
+              provenanceNote: letterBaseline
+                ? BASELINE_PROVENANCE_NOTE
+                : "No PDF file available.",
               sentAt: letter.date ?? null,
-              pdfRelPath: letterOrig?.stored?.relPath ?? null,
-              pdfSha256: letterOrig?.stored?.sha256 ?? null,
-              pdfSizeBytes: letterOrig?.stored?.sizeBytes ?? null,
-              originalFileMtime: letterOrig?.match.mtimeIso ?? null,
+              pdfRelPath: letterBaseline?.stored?.relPath ?? null,
+              pdfSha256: letterBaseline?.stored?.sha256 ?? null,
+              pdfSizeBytes: letterBaseline?.stored?.sizeBytes ?? null,
+              originalFileMtime: letterBaseline?.match.mtimeIso ?? null,
               createdAt: now,
               updatedAt: now,
             })
@@ -1137,7 +1080,7 @@ export function migrateV1Data(
       }
     }
 
-    // 4. Activities (idempotent by legacyId)
+    // Activities
     for (const act of v1.activities) {
       const actDate = parseFuzzyDateInput(act.date);
       if (!actDate) {
@@ -1178,12 +1121,17 @@ export function migrateV1Data(
   if (dryRun) {
     runMigrationBody();
   } else {
-    const tx = ctx.sqlite.transaction(() => {
-      runMigrationBody();
-    });
-    tx();
+    ctx.sqlite.transaction(runMigrationBody)();
     rebuildSearchIndex(ctx);
   }
+
+  // Optional authentic originals import from per-application subfolders (`--originals-dir`).
+  const originalsImport = options.originalsDir
+    ? importOriginalsFromDir(ctx, options.originalsDir, {
+        dryRun,
+        sourceLabel: options.originalsSourceLabel,
+      })
+    : null;
 
   const countTable = (table: string) =>
     (
@@ -1191,6 +1139,23 @@ export function migrateV1Data(
         c: number;
       }
     ).c;
+
+  const countByProvenance = (
+    table: "documents" | "sent_attachments",
+  ): Record<DocumentProvenance, number> => {
+    const out: Record<DocumentProvenance, number> = {
+      original: 0,
+      reconstructed: 0,
+      missing: 0,
+    };
+    const rows = ctx.sqlite
+      .prepare(
+        `SELECT provenance, COUNT(*) AS c FROM ${table} GROUP BY provenance`,
+      )
+      .all() as { provenance: DocumentProvenance; c: number }[];
+    for (const r of rows) out[r.provenance] = r.c;
+    return out;
+  };
 
   return {
     dryRun,
@@ -1204,7 +1169,6 @@ export function migrateV1Data(
       letters: letters.length,
     },
     insertedCounts,
-    updatedAttachments,
     skippedExisting,
     dbTotalsAfter: {
       companies: countTable("companies"),
@@ -1216,10 +1180,11 @@ export function migrateV1Data(
       activities: countTable("activities"),
       evidence: countTable("evidence"),
     },
-    attachedOriginals: [...attachedOriginalsMap.values()].sort((a, b) =>
-      a.filename.localeCompare(b.filename),
-    ),
-    missingOrReconstructed,
+    provenanceSummary: {
+      documents: countByProvenance("documents"),
+      sentAttachments: countByProvenance("sent_attachments"),
+    },
+    originalsImport,
     verificationChecks,
   };
 }

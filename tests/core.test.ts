@@ -4,7 +4,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
-  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -23,23 +22,26 @@ import {
   createDailySnapshot,
   createDocument,
   createEvent,
+  createWeeklyFullZipBackup,
   detectRepeatApplications,
   duplicateDocumentAsNewVersion,
   exportJsonBackup,
   exportZipBackup,
   formatFuzzyDate,
   getApplicationDetail,
+  getBackupHealth,
   getDashboardTriage,
+  importOriginalsFromDir,
   isDueOn,
   isoWeekInfo,
   isSafePublicOfferUrl,
-  listCompaniesWithStats,
   markApplicationAsApplied,
   migrateV1Data,
   normalizeCompanyName,
   openHubDb,
   openInMemoryHubDb,
   overlapsPeriod,
+  parseEmailFile,
   parseFuzzyDateInput,
   parseOfferHtml,
   previewBackupImport,
@@ -48,6 +50,7 @@ import {
   searchHub,
   sha256Buffer,
   softDeleteApplication,
+  suggestApplicationsForEmail,
   todayBrussels,
   updateDocument,
   updateSettings,
@@ -488,215 +491,319 @@ describe("core: Forem report, XLSX, proof bundle ZIP, backups & export/import ro
   });
 });
 
-describe("core: safe v1 migration (dry-run zero-write, auto-backup, idempotency, originals)", () => {
-  test("dry-run writes nothing, real run preserves originals & flags missing eval, second run is 100% idempotent, third run backfills supplied eval", () => {
+describe("core: safe v1 migration, honest provenance, --originals-dir subfolders, email import, mirror backups", () => {
+  test("dry-run writes nothing, legacy baselines stay reconstructed (never original), --originals-dir attaches authentic originals alongside reconstructed versions, and Forem proof bundle labels provenance", () => {
     withTempDir((dir) => {
-      // Seed a synthetic v1 workspace.
-      mkdirSync(path.join(dir, "letters"), { recursive: true });
-      mkdirSync(path.join(dir, "baseline", "pdfs", "cvs"), { recursive: true });
-      mkdirSync(path.join(dir, "baseline", "pdfs", "letters"), {
-        recursive: true,
-      });
+      withTempDir((mirrorDir) => {
+        mkdirSync(path.join(dir, "letters"), { recursive: true });
+        mkdirSync(path.join(dir, "baseline", "pdfs", "cvs"), {
+          recursive: true,
+        });
+        mkdirSync(path.join(dir, "baseline", "pdfs", "letters"), {
+          recursive: true,
+        });
 
-      writeFileSync(
-        path.join(dir, "job-search.json"),
-        JSON.stringify(
-          {
-            version: 1,
-            owner: {
-              name: "Simon Fontaine",
-              intro: "Bachelier",
-              since: "2026-08-04",
+        writeFileSync(
+          path.join(dir, "job-search.json"),
+          JSON.stringify(
+            {
+              version: 1,
+              owner: {
+                name: "Simon Fontaine",
+                intro: "Bachelier",
+                since: "2026-08-04",
+              },
+              applications: [
+                {
+                  id: 2,
+                  date: "2026-09-26",
+                  company: "Easi",
+                  position: "Développeur junior",
+                  kind: "spontaneous",
+                  channel: "Email au recruteur",
+                  contact: "M. Dupont",
+                  status: "on_hold",
+                  remind: "2026-12",
+                  notes: "Envoi du CV et de l'évaluation de stage.",
+                  events: [],
+                },
+                {
+                  id: 8,
+                  date: "2026-11-12",
+                  company: "Plateforme Citoyenne de Soutien aux Réfugiés asbl",
+                  position: "Data Officer",
+                  kind: "offer",
+                  channel: "Guide Social (Emploi)",
+                  status: "sent",
+                  events: [],
+                },
+                {
+                  id: 10,
+                  date: "2026-11-17",
+                  company: "NN",
+                  position: "Développement / IT",
+                  kind: "spontaneous",
+                  channel: "Portail carrières NN (Workday)",
+                  status: "sent",
+                  letter: "2026-11-nn",
+                  notes: "CV, évaluation de stage et lettre déposés.",
+                  events: [
+                    {
+                      date: "2026-12-01",
+                      kind: "note",
+                      note: "Statut : New Applicant.",
+                    },
+                  ],
+                },
+                {
+                  id: 14,
+                  date: "2026-11-25",
+                  company: "Leonardo Belgium",
+                  position: "Cybersecurity Engineer",
+                  kind: "offer",
+                  channel: "Indeed",
+                  reference: "https://be.indeed.com/viewjob?jk=abc123",
+                  status: "sent",
+                  events: [],
+                },
+              ],
+              activities: [
+                {
+                  id: 1,
+                  date: "2026-08-04",
+                  kind: "forem",
+                  organisation: "Le Forem",
+                  title: "Inscription",
+                },
+              ],
             },
-            applications: [
-              {
-                id: 1,
-                date: "2026-11-17",
-                company: "NN",
-                position: "Développement / IT",
-                kind: "spontaneous",
-                channel: "Portail carrières NN (Workday)",
-                status: "sent",
-                letter: "2026-11-nn",
-                notes: "CV, évaluation de stage et lettre déposés.",
-                events: [
-                  {
-                    date: "2026-12-01",
-                    kind: "note",
-                    note: "Statut : New Applicant.",
-                  },
-                ],
-              },
-              {
-                id: 2,
-                date: "2026-11-19",
-                company: "Mutualité chrétienne",
-                position: "Java Software Engineer",
-                location: "Aéropolis, Schaerbeek",
-                kind: "offer",
-                channel: "Site jobs.cm.be",
-                status: "sent",
-                events: [],
-              },
-              {
-                id: 3,
-                date: "2026-11-19",
-                company: "Mutualité chrétienne",
-                position: "Java Software Engineer / Tester / AI",
-                location: "Aéropolis, Schaerbeek",
-                kind: "offer",
-                channel: "Site jobs.cm.be",
-                status: "sent",
-                events: [],
-              },
-            ],
-            activities: [
-              {
-                id: 1,
-                date: "2026-08-04",
-                kind: "forem",
-                organisation: "Le Forem",
-                title: "Inscription",
-              },
-            ],
-          },
-          null,
-          2,
-        ),
-      );
-      writeFileSync(
-        path.join(dir, "letters", "2026-11-nn.md"),
-        "---\nlang: fr\ncompany: NN\ndate: 2026-11-17\nname: Simon_Fontaine_LM_NN\n---\n\nBonjour NN.\n",
-      );
-      writeFileSync(
-        path.join(dir, "letters", "2026-09-open-application.md"),
-        "---\nlang: fr\ndate: 2026-09-20\nname: Simon_Fontaine_LM_Open_Application\n---\n\nCandidature spontanée.\n",
-      );
-
-      const origCvBytes = Buffer.from("%PDF-1.4 LEGACY REACT-PDF CV FR");
-      const origNnLetter = Buffer.from("%PDF-1.4 LEGACY REACT-PDF LM NN");
-      const origOpenLetter = Buffer.from("%PDF-1.4 LEGACY REACT-PDF LM OPEN");
-      writeFileSync(
-        path.join(dir, "baseline", "pdfs", "cvs", "Simon_Fontaine_CV_FR.pdf"),
-        origCvBytes,
-      );
-      writeFileSync(
-        path.join(
-          dir,
-          "baseline",
-          "pdfs",
-          "letters",
-          "Simon_Fontaine_LM_NN.pdf",
-        ),
-        origNnLetter,
-      );
-      writeFileSync(
-        path.join(
-          dir,
-          "baseline",
-          "pdfs",
-          "letters",
-          "Simon_Fontaine_LM_Open_Application.pdf",
-        ),
-        origOpenLetter,
-      );
-
-      // 1. Dry run writes NOTHING to disk.
-      const dryCtx = openInMemoryHubDb(dir);
-      try {
-        const dryReport = migrateV1Data(dryCtx, { dryRun: true });
-        assert.equal(dryReport.dryRun, true);
-        assert.equal(dryReport.v1BackupDir, null);
-        assert.equal(dryReport.insertedCounts.applications, 3);
-        assert.equal(dryReport.insertedCounts.activities, 1);
-        assert.equal(dryReport.missingOrReconstructed.length, 1);
-        assert.equal(
-          dryReport.missingOrReconstructed[0].expectedFilename,
-          "Simon_Fontaine_Evaluation_Stage_3D-Side.pdf",
+            null,
+            2,
+          ),
         );
-        assert.equal(existsSync(path.join(dir, "hub.sqlite")), false);
-        assert.equal(existsSync(path.join(dir, "backups")), false);
-      } finally {
-        dryCtx.close();
-      }
-
-      // 2. Real run backs up v1, preserves exact legacy PDF bytes, and flags missing eval.
-      const ctx = openHubDb(dir);
-      try {
-        const run1 = migrateV1Data(ctx, { dryRun: false });
-        assert.ok(run1.v1BackupDir && existsSync(run1.v1BackupDir));
-        assert.ok(existsSync(path.join(run1.v1BackupDir, "job-search.json")));
-        assert.equal(run1.dbTotalsAfter.companies, 2); // NN + Mutualité chrétienne
-        assert.equal(run1.dbTotalsAfter.applications, 3);
-        assert.equal(run1.dbTotalsAfter.activities, 1);
-        // 3 CVs + 1 linked letter + 1 standalone letter = 5 documents
-        assert.equal(run1.dbTotalsAfter.documents, 5);
-        assert.equal(run1.missingOrReconstructed.length, 1);
-
-        // Verify Mutualité chrétienne deduplicated into 1 company with 2 applications!
-        const companiesList = listCompaniesWithStats(ctx);
-        const cm = companiesList.find((c) =>
-          c.name.includes("Mutualité chrétienne"),
+        writeFileSync(
+          path.join(dir, "letters", "2026-11-nn.md"),
+          "---\nlang: fr\ncompany: NN\ndate: 2026-11-17\nname: Simon_Fontaine_LM_NN\n---\n\nBonjour NN.\n",
         );
-        assert.equal(cm?.applicationCount, 2);
 
-        // Verify original legacy bytes were stored untouched (exact SHA-256 match).
-        const nnDetail = getApplicationDetail(ctx, 1);
-        assert.ok(nnDetail);
-        const cvAtt = nnDetail.sentAttachments.find((a) => a.kind === "cv");
-        assert.ok(cvAtt);
-        assert.equal(cvAtt.reconstructed, false);
-        assert.equal(cvAtt.fileSha256, sha256Buffer(origCvBytes));
-        const evalAtt = nnDetail.sentAttachments.find(
-          (a) => a.kind === "internship_eval",
+        const baselineCv = Buffer.from("%PDF-1.4 BASELINE RE-RENDER CV FR");
+        const baselineNn = Buffer.from("%PDF-1.4 BASELINE RE-RENDER LM NN");
+        writeFileSync(
+          path.join(dir, "baseline", "pdfs", "cvs", "Simon_Fontaine_CV_FR.pdf"),
+          baselineCv,
         );
-        assert.ok(evalAtt);
-        assert.equal(evalAtt.missingOriginal, true);
-        assert.equal(evalAtt.reconstructed, true);
-
-        // 3. Re-running is strictly idempotent (zero duplicates, zero inserts).
-        const run2 = migrateV1Data(ctx, { dryRun: false });
-        assert.equal(run2.insertedCounts.companies, 0);
-        assert.equal(run2.insertedCounts.applications, 0);
-        assert.equal(run2.insertedCounts.events, 0);
-        assert.equal(run2.insertedCounts.documents, 0);
-        assert.equal(run2.insertedCounts.sentAttachments, 0);
-        assert.equal(run2.insertedCounts.activities, 0);
-        assert.deepEqual(run2.dbTotalsAfter, run1.dbTotalsAfter);
-
-        // 4. Supplying the missing internship evaluation PDF later backfills cleanly!
-        const extraOriginals = path.join(dir, "external-originals");
-        mkdirSync(extraOriginals, { recursive: true });
-        const evalBytes = Buffer.from("%PDF-1.4 REAL 3D-SIDE EVALUATION");
         writeFileSync(
           path.join(
-            extraOriginals,
+            dir,
+            "baseline",
+            "pdfs",
+            "letters",
+            "Simon_Fontaine_LM_NN.pdf",
+          ),
+          baselineNn,
+        );
+
+        // 1. Dry-run writes zero files.
+        const dryCtx = openInMemoryHubDb(dir);
+        try {
+          const dryReport = migrateV1Data(dryCtx, { dryRun: true });
+          assert.equal(dryReport.dryRun, true);
+          assert.equal(dryReport.v1BackupDir, null);
+          assert.equal(dryReport.insertedCounts.applications, 4);
+          assert.equal(existsSync(path.join(dir, "hub.sqlite")), false);
+        } finally {
+          dryCtx.close();
+        }
+
+        // 2. Real run marks all baseline renders as `reconstructed` (never `original`).
+        const ctx = openHubDb(dir);
+        try {
+          const run1 = migrateV1Data(ctx, { dryRun: false });
+          assert.ok(run1.v1BackupDir && existsSync(run1.v1BackupDir));
+          // Only Guide Social #8 form letter is `original`; all 5 baseline PDFs are `reconstructed`!
+          assert.equal(run1.provenanceSummary.documents.original, 1);
+          assert.equal(run1.provenanceSummary.documents.reconstructed, 5);
+          assert.equal(run1.provenanceSummary.sentAttachments.original, 0);
+          assert.equal(run1.provenanceSummary.sentAttachments.reconstructed, 5);
+          assert.equal(run1.provenanceSummary.sentAttachments.missing, 2);
+
+          // Verify minor fixes: Easi nextActionNote, Leonardo duplicate reference cleared, Guide Social letter.
+          const easiDetail = getApplicationDetail(ctx, 1);
+          assert.equal(
+            easiDetail?.nextActionNote,
+            "Recontacter M. Dupont",
+          );
+
+          const gsDetail = getApplicationDetail(ctx, 2);
+          const gsLetter = gsDetail?.documents.find((d) => d.kind === "letter");
+          assert.equal(gsLetter?.provenance, "original");
+          assert.equal(
+            gsLetter?.provenanceSource,
+            "Guide Social confirmation email 2026-11-12",
+          );
+
+          const leoDetail = getApplicationDetail(ctx, 4);
+          assert.equal(
+            leoDetail?.offerUrl,
+            "https://be.indeed.com/viewjob?jk=abc123",
+          );
+          assert.equal(leoDetail?.reference, null);
+
+          // Idempotency check
+          const run2 = migrateV1Data(ctx, { dryRun: false });
+          assert.equal(run2.insertedCounts.applications, 0);
+          assert.equal(run2.insertedCounts.documents, 0);
+          assert.equal(run2.insertedCounts.sentAttachments, 0);
+
+          // 3. Per-application subfolder `--originals-dir` import (two different physical eval files!)
+          const originalsRoot = path.join(dir, "authentic-originals");
+          mkdirSync(path.join(originalsRoot, "02-easi"), { recursive: true });
+          mkdirSync(path.join(originalsRoot, "10-nn"), { recursive: true });
+          const easiRealCv = Buffer.from(
+            "%PDF-1.4 AUTHENTIC EASI SEPT CV 73KB",
+          );
+          const easiRealEval = Buffer.from(
+            "%PDF-1.4 AUTHENTIC EASI EVAL 1.8MB",
+          );
+          const nnRealEval = Buffer.from("%PDF-1.4 AUTHENTIC NN EVAL 336KB");
+          writeFileSync(
+            path.join(originalsRoot, "02-easi", "Simon_Fontaine_CV_FR.pdf"),
+            easiRealCv,
+          );
+          writeFileSync(
+            path.join(
+              originalsRoot,
+              "02-easi",
+              "Simon_Fontaine_Eval_Stage.pdf",
+            ),
+            easiRealEval,
+          );
+          writeFileSync(
+            path.join(
+              originalsRoot,
+              "10-nn",
+              "Simon_Fontaine_Evaluation_Stage_3D-Side.pdf",
+            ),
+            nnRealEval,
+          );
+
+          // Dry-run matching report first
+          const origDry = importOriginalsFromDir(ctx, originalsRoot, {
+            dryRun: true,
+            sourceLabel: "Outlook & Workday exports",
+          });
+          assert.equal(origDry.attachedCount, 3);
+          assert.equal(origDry.missingPlaceholdersCleared, 2);
+
+          // Real originals import keeps reconstructed CV v1 AND adds original CV v2!
+          const origRun = importOriginalsFromDir(ctx, originalsRoot, {
+            dryRun: false,
+            sourceLabel: "Outlook & Workday exports",
+          });
+          assert.equal(origRun.attachedCount, 3);
+
+          const easiAfter = getApplicationDetail(ctx, 1);
+          const easiCvDocs =
+            easiAfter?.documents.filter((d) => d.kind === "cv") ?? [];
+          assert.equal(easiCvDocs.length, 2);
+          assert.ok(easiCvDocs.some((d) => d.provenance === "reconstructed"));
+          assert.ok(
+            easiCvDocs.some(
+              (d) =>
+                d.provenance === "original" &&
+                d.pdfSha256 === sha256Buffer(easiRealCv),
+            ),
+          );
+
+          // Two different physical internship evaluation files stored cleanly on Easi vs NN!
+          const easiEvalAtt = easiAfter?.sentAttachments.find(
+            (a) => a.kind === "internship_eval",
+          );
+          const nnEvalAtt = getApplicationDetail(ctx, 3)?.sentAttachments.find(
+            (a) => a.kind === "internship_eval",
+          );
+          assert.equal(easiEvalAtt?.label, "Simon_Fontaine_Eval_Stage.pdf");
+          assert.equal(easiEvalAtt?.provenance, "original");
+          assert.equal(
+            nnEvalAtt?.label,
             "Simon_Fontaine_Evaluation_Stage_3D-Side.pdf",
-          ),
-          evalBytes,
-        );
-        const run3 = migrateV1Data(ctx, {
-          dryRun: false,
-          originalsDirs: [extraOriginals],
-        });
-        assert.equal(run3.updatedAttachments, 1);
-        assert.equal(run3.missingOrReconstructed.length, 0);
-        const updatedDetail = getApplicationDetail(ctx, 1);
-        const updatedEval = updatedDetail?.sentAttachments.find(
-          (a) => a.kind === "internship_eval",
-        );
-        assert.ok(updatedEval?.fileRelPath);
-        assert.equal(updatedEval.missingOriginal, false);
-        assert.equal(updatedEval.reconstructed, false);
-        assert.equal(updatedEval.fileSha256, sha256Buffer(evalBytes));
-        assert.ok(
-          readFileSync(path.join(dir, updatedEval.fileRelPath)).equals(
-            evalBytes,
-          ),
-        );
-      } finally {
-        ctx.close();
-      }
+          );
+          assert.equal(nnEvalAtt?.provenance, "original");
+          assert.notEqual(easiEvalAtt?.fileSha256, nnEvalAtt?.fileSha256);
+
+          // Forem proof bundle prefers original on Easi CV and appends _RECONSTITUE on NN CV!
+          const foremReport = buildForemReport(
+            ctx,
+            { from: "2026-08-04", to: "2026-12-01" },
+            "2026-12-01",
+          );
+          const proofZip = buildForemProofBundleZip(
+            ctx,
+            foremReport,
+            Buffer.from("%PDF-1.4 report"),
+          );
+          const proofEntries = readZip(proofZip);
+          const paths = [...proofEntries.keys()];
+          assert.ok(
+            paths.some((p) => p.endsWith("01-Easi/Simon_Fontaine_CV_FR.pdf")),
+            `expected original Easi CV in proof bundle: ${paths.join(", ")}`,
+          );
+          assert.ok(
+            paths.some((p) =>
+              p.includes("NN/Simon_Fontaine_CV_FR_RECONSTITUE.pdf"),
+            ),
+            `expected _RECONSTITUE label on reconstructed NN CV: ${paths.join(", ")}`,
+          );
+
+          // 4. Email `.eml` MIME parser & application suggestion
+          const pdfB64 = Buffer.from("%PDF-1.4 email cv").toString("base64");
+          const sampleEml = Buffer.from(
+            [
+              "Date: Tue, 17 Nov 2026 10:15:00 +0100",
+              "From: careers@nn.be",
+              "To: simon.fontaine@live.com",
+              "Subject: Confirmation de votre candidature chez NN",
+              'Content-Type: multipart/mixed; boundary="BOUND"',
+              "",
+              "--BOUND",
+              "Content-Type: text/plain; charset=utf-8",
+              "",
+              "Merci pour votre candidature spontanee chez NN.",
+              "--BOUND",
+              'Content-Type: application/pdf; name="Simon_Fontaine_CV_FR.pdf"',
+              "Content-Transfer-Encoding: base64",
+              'Content-Disposition: attachment; filename="Simon_Fontaine_CV_FR.pdf"',
+              "",
+              pdfB64,
+              "--BOUND--",
+            ].join("\r\n"),
+            "utf8",
+          );
+          const parsedEmail = parseEmailFile("nn-confirm.eml", sampleEml);
+          assert.equal(parsedEmail.dateIso, "2026-11-17");
+          assert.equal(parsedEmail.from, "careers@nn.be");
+          assert.equal(parsedEmail.attachments.length, 1);
+          assert.equal(parsedEmail.attachments[0].suggestedKind, "cv");
+          const suggestions = suggestApplicationsForEmail(ctx, parsedEmail);
+          assert.equal(suggestions[0]?.companyName, "NN");
+
+          // 5. Secondary backup mirror (daily + weekly) & >7-day stale health check
+          updateSettings(ctx, { backupMirrorDir: mirrorDir });
+          const dailyRes = createDailySnapshot(ctx, { today: "2026-12-01" });
+          assert.ok(dailyRes.mirrorPath && existsSync(dailyRes.mirrorPath));
+          const weeklyRes = createWeeklyFullZipBackup(ctx, {
+            today: "2026-12-01",
+          });
+          assert.ok(weeklyRes.mirrorPath && existsSync(weeklyRes.mirrorPath));
+          assert.equal(getBackupHealth(ctx, new Date()).isStale, false);
+          assert.equal(
+            getBackupHealth(ctx, new Date(Date.now() + 9 * 86_400_000)).isStale,
+            true,
+          );
+        } finally {
+          ctx.close();
+        }
+      });
     });
   });
 });

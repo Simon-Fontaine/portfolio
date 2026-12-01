@@ -9,6 +9,7 @@ import {
   DOCUMENT_KINDS,
   EVENT_KINDS,
   LANGUAGES,
+  PROVENANCE_VALUES,
 } from "./db/schema";
 
 const optionalTrimmed = z
@@ -79,6 +80,7 @@ export const updateSettingsSchema = z.object({
   ownerSince: optionalFuzzyDateInputSchema,
   staleAfterDays: z.number().int().min(1).max(365).optional(),
   defaultLanguage: z.enum(LANGUAGES).optional(),
+  backupMirrorDir: optionalTrimmed,
 });
 
 export const createCompanySchema = z.object({
@@ -174,12 +176,18 @@ export const createDocumentSchema = z.object({
   title: z.string().trim().min(1).max(200),
   slug: optionalTrimmed,
   contentJson: z.string().min(2),
+  provenance: z.enum(PROVENANCE_VALUES).default("reconstructed"),
+  provenanceSource: optionalTrimmed,
+  provenanceNote: optionalTrimmed,
 });
 
 export const updateDocumentSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   lang: z.enum(LANGUAGES).optional(),
   contentJson: z.string().min(2).optional(),
+  provenance: z.enum(PROVENANCE_VALUES).optional(),
+  provenanceSource: optionalTrimmed,
+  provenanceNote: optionalTrimmed,
 });
 
 export const markAsAppliedSchema = z.object({
@@ -226,6 +234,9 @@ export const hubBackupPayloadSchema = z.object({
     ownerSince: z.string().nullable(),
     staleAfterDays: z.number().int().min(1).max(365),
     defaultLanguage: z.enum(LANGUAGES),
+    backupMirrorDir: z.string().nullable().optional(),
+    lastBackupAt: z.string().nullable().optional(),
+    lastMirrorBackupAt: z.string().nullable().optional(),
     updatedAt: z.string(),
   }),
   companies: z.array(
@@ -320,7 +331,9 @@ export const hubBackupPayloadSchema = z.object({
       contentJson: z.string(),
       frozenProfileJson: z.string().nullable(),
       locked: z.boolean(),
-      reconstructed: z.boolean(),
+      provenance: z.enum(PROVENANCE_VALUES),
+      provenanceSource: z.string().nullable(),
+      provenanceNote: z.string().nullable(),
       sentAt: z.string().nullable(),
       pdfRelPath: z.string().nullable(),
       pdfSha256: z.string().nullable(),
@@ -342,8 +355,9 @@ export const hubBackupPayloadSchema = z.object({
       fileSha256: z.string().nullable(),
       sizeBytes: z.number().int().nullable(),
       originalFileMtime: z.string().nullable(),
-      reconstructed: z.boolean(),
-      missingOriginal: z.boolean(),
+      provenance: z.enum(PROVENANCE_VALUES),
+      provenanceSource: z.string().nullable(),
+      provenanceNote: z.string().nullable(),
       sentAt: z.string(),
       createdAt: z.string(),
     }),

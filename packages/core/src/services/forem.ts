@@ -25,9 +25,11 @@ import {
   applications,
   companies,
   contacts,
+  type DocumentProvenance,
   type EventKind,
   events,
   evidence,
+  sentAttachments,
   settings,
 } from "../db/schema";
 import { readStoredBinaryFile, sanitizeFilename } from "../files";
@@ -587,8 +589,11 @@ export function buildForemXlsx(report: ForemReport): Buffer {
  * Assemble a Forem Proof Bundle ZIP containing:
  * - `Releve_demarches_<from>_au_<to>.pdf`
  * - `Suivi_candidatures_<from>_au_<to>.xlsx`
- * - Every non-deleted `evidence` attachment linked to applications or activities in the period
- * - `manifest.json` listing all included files and SHA-256 digests
+ * - Sent documents per application in the period: prefers `original` files when
+ *   available; otherwise includes `reconstructed` files with `_RECONSTITUE` in
+ *   their filename and explicit provenance recorded in `manifest.json`.
+ * - Every non-deleted `evidence` attachment linked to applications or activities in the period.
+ * - `manifest.json` listing all included files, provenance, and SHA-256 digests.
  */
 export function buildForemProofBundleZip(
   ctx: HubContext,
@@ -606,6 +611,68 @@ export function buildForemProofBundleZip(
   const appIdToRow = new Map(report.applications.map((a) => [a.id, a]));
   const actIdToRow = new Map(report.activities.map((a) => [a.id, a]));
 
+  const manifestSentDocs: {
+    archivePath: string;
+    applicationNumber: number;
+    company: string;
+    kind: string;
+    label: string;
+    provenance: DocumentProvenance;
+    provenanceSource: string | null;
+    sha256: string;
+    sizeBytes: number;
+  }[] = [];
+
+  // 1. Sent documents: prefer originals over reconstructed per (applicationId, kind).
+  const allSent = ctx.db
+    .select()
+    .from(sentAttachments)
+    .orderBy(asc(sentAttachments.id))
+    .all();
+
+  const sentByAppKind = new Map<string, typeof allSent>();
+  for (const att of allSent) {
+    if (!appIdToRow.has(att.applicationId)) continue;
+    if (!att.fileRelPath || !att.fileSha256 || att.provenance === "missing") {
+      continue;
+    }
+    const key = `${att.applicationId}:${att.kind}`;
+    const list = sentByAppKind.get(key) ?? [];
+    list.push(att);
+    sentByAppKind.set(key, list);
+  }
+
+  for (const [, list] of sentByAppKind) {
+    const originals = list.filter((a) => a.provenance === "original");
+    const chosen = originals.length > 0 ? originals : list;
+    for (const att of chosen) {
+      const row = appIdToRow.get(att.applicationId);
+      if (!row || !att.fileRelPath || !att.fileSha256) continue;
+      const companySlug = sanitizeFilename(row.company);
+      const num = String(row.number).padStart(2, "0");
+      const safeLabel = sanitizeFilename(att.label);
+      const finalName =
+        att.provenance === "reconstructed"
+          ? safeLabel.replace(/(\.[^.]+)$/, "_RECONSTITUE$1")
+          : safeLabel;
+      const archivePath = `documents_envoyes/${num}-${companySlug}/${finalName}`;
+      const bytes = readStoredBinaryFile(ctx.dataDir, att.fileRelPath);
+      entries.push({ name: archivePath, data: bytes });
+      manifestSentDocs.push({
+        archivePath,
+        applicationNumber: row.number,
+        company: row.company,
+        kind: att.kind,
+        label: att.label,
+        provenance: att.provenance,
+        provenanceSource: att.provenanceSource,
+        sha256: att.fileSha256,
+        sizeBytes: bytes.length,
+      });
+    }
+  }
+
+  // 2. Evidence files linked to applications or activities in the period.
   const allEvidence = ctx.db
     .select()
     .from(evidence)
@@ -645,6 +712,10 @@ export function buildForemProofBundleZip(
     });
   }
 
+  const reconstructedCount = manifestSentDocs.filter(
+    (d) => d.provenance === "reconstructed",
+  ).length;
+
   entries.push({
     name: "manifest.json",
     data: Buffer.from(
@@ -654,6 +725,11 @@ export function buildForemProofBundleZip(
           generated: report.generated,
           applicationCount: report.applications.length,
           activityCount: report.activities.length,
+          note:
+            reconstructedCount > 0
+              ? `${reconstructedCount} document(s) reconstitué(s) inclus (marqués _RECONSTITUE) faute d'original archivé.`
+              : "Tous les documents envoyés inclus sont des originaux vérifiés.",
+          sentDocuments: manifestSentDocs,
           evidenceFiles: manifestFiles,
         },
         null,

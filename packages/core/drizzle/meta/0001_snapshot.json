@@ -1,6 +1,6 @@
 {
-  "id": "5e2da39e-c29c-4c4f-97ae-bdd76a322722",
-  "prevId": "0c910080-f25e-473d-99ee-a088f0746916",
+  "id": "ef1abc4d-847b-45b6-8b15-3c4e0a03a906",
+  "prevId": "ac101e1a-77e2-47d5-80dd-3a6d151bd969",
   "version": "6",
   "dialect": "sqlite",
   "tables": {
@@ -700,13 +700,27 @@
           "autoincrement": false,
           "default": false
         },
-        "reconstructed": {
-          "name": "reconstructed",
-          "type": "integer",
+        "provenance": {
+          "name": "provenance",
+          "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": false
+          "default": "'reconstructed'"
+        },
+        "provenance_source": {
+          "name": "provenance_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "provenance_note": {
+          "name": "provenance_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "sent_at": {
           "name": "sent_at",
@@ -1108,21 +1122,27 @@
           "notNull": false,
           "autoincrement": false
         },
-        "reconstructed": {
-          "name": "reconstructed",
-          "type": "integer",
+        "provenance": {
+          "name": "provenance",
+          "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": false
+          "default": "'reconstructed'"
         },
-        "missing_original": {
-          "name": "missing_original",
-          "type": "integer",
+        "provenance_source": {
+          "name": "provenance_source",
+          "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
+          "notNull": false,
+          "autoincrement": false
+        },
+        "provenance_note": {
+          "name": "provenance_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "sent_at": {
           "name": "sent_at",
@@ -1218,6 +1238,27 @@
           "notNull": true,
           "autoincrement": false,
           "default": "'fr'"
+        },
+        "backup_mirror_dir": {
+          "name": "backup_mirror_dir",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_backup_at": {
+          "name": "last_backup_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_mirror_backup_at": {
+          "name": "last_mirror_backup_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "updated_at": {
           "name": "updated_at",

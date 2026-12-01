@@ -1,11 +1,15 @@
 /**
  * Backups & Export/Import:
  * - Daily SQLite `VACUUM INTO` snapshots (retaining the last 60 days).
+ * - Weekly full ZIP snapshots (database + all binary files).
+ * - Optional secondary backup mirror (`HUB_BACKUP_MIRROR_DIR` env var or `settings.backupMirrorDir`,
+ *   e.g. a OneDrive folder) receiving copies of daily snapshots & weekly full ZIPs.
+ * - Backup health check reporting last successful backup time + >7-day stale warning.
  * - Human-readable validated JSON export (`schemaVersion: 2`).
- * - Full ZIP backup (`backup.json` + consistent `VACUUM INTO` `hub.sqlite` + all binary files + `manifest.json`).
  * - Validated JSON/ZIP import with diff preview AND automatic pre-import backup.
  */
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -16,7 +20,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { asc, eq } from "drizzle-orm";
-import { nowIso, todayBrussels } from "../dates";
+import { isoWeekInfo, nowIso, todayBrussels } from "../dates";
 import type { HubContext } from "../db/client";
 import {
   activities,
@@ -35,20 +39,66 @@ import { createZip, readZip, type ZipEntry } from "../zip";
 import { rebuildSearchIndex } from "./search";
 
 const DAILY_BACKUP_RE = /^hub-(\d{4}-\d{2}-\d{2})\.sqlite$/;
+const WEEKLY_BACKUP_RE = /^hub-full-(\d{4}-W\d{2})\.zip$/;
 
 export interface DailyBackupResult {
   created: boolean;
   path: string;
   pruned: string[];
+  mirrorPath: string | null;
+  mirrorError: string | null;
+}
+
+export interface WeeklyBackupResult {
+  created: boolean;
+  path: string;
+  mirrorPath: string | null;
+  mirrorError: string | null;
+}
+
+export interface BackupHealth {
+  lastBackupAt: string | null;
+  lastMirrorBackupAt: string | null;
+  mirrorDir: string | null;
+  mirrorConfigured: boolean;
+  daysSinceLastBackup: number | null;
+  isStale: boolean;
 }
 
 function sqlStringLiteral(value: string): string {
   return `'${value.replace(/'/g, "''")}'`;
 }
 
+export function resolveBackupMirrorDir(ctx: HubContext): string | null {
+  const s = ctx.db.select().from(settings).where(eq(settings.id, 1)).get();
+  const configured =
+    s?.backupMirrorDir?.trim() || process.env.HUB_BACKUP_MIRROR_DIR?.trim();
+  return configured ? path.resolve(configured) : null;
+}
+
+function pruneMatchingFiles(
+  dir: string,
+  pattern: RegExp,
+  keepCount: number,
+): string[] {
+  if (!existsSync(dir)) return [];
+  const files = readdirSync(dir)
+    .filter((f) => pattern.test(f))
+    .sort();
+  const pruned: string[] = [];
+  while (files.length > keepCount) {
+    const oldest = files.shift();
+    if (!oldest) break;
+    rmSync(path.join(dir, oldest), { force: true });
+    pruned.push(oldest);
+  }
+  return pruned;
+}
+
 /**
  * Create a consistent daily SQLite backup via `VACUUM INTO`, keeping the latest
- * `retentionDays` (default 60) daily snapshots and pruning older ones.
+ * `retentionDays` (default 60) daily snapshots and mirroring to `HUB_BACKUP_MIRROR_DIR`
+ * when configured.
  */
 export function createDailySnapshot(
   ctx: HubContext,
@@ -67,36 +117,158 @@ export function createDailySnapshot(
     created = true;
   }
 
-  const dailyFiles = readdirSync(backupsDir)
-    .filter((f) => DAILY_BACKUP_RE.test(f))
-    .sort();
-  const pruned: string[] = [];
-  while (dailyFiles.length > retentionDays) {
-    const oldest = dailyFiles.shift();
-    if (!oldest) break;
-    rmSync(path.join(backupsDir, oldest), { force: true });
-    pruned.push(oldest);
+  const pruned = pruneMatchingFiles(backupsDir, DAILY_BACKUP_RE, retentionDays);
+  const now = nowIso();
+  if (created) {
+    ctx.db
+      .update(settings)
+      .set({ lastBackupAt: now, updatedAt: now })
+      .where(eq(settings.id, 1))
+      .run();
   }
 
-  return { created, path: targetPath, pruned };
+  let mirrorPath: string | null = null;
+  let mirrorError: string | null = null;
+  const mirrorRoot = resolveBackupMirrorDir(ctx);
+  if (mirrorRoot) {
+    try {
+      const mirrorDaily = path.join(mirrorRoot, "daily");
+      mkdirSync(mirrorDaily, { recursive: true });
+      mirrorPath = path.join(mirrorDaily, `hub-${today}.sqlite`);
+      if (!existsSync(mirrorPath) || created || options?.force) {
+        copyFileSync(targetPath, mirrorPath);
+        pruneMatchingFiles(mirrorDaily, DAILY_BACKUP_RE, retentionDays);
+        ctx.db
+          .update(settings)
+          .set({ lastMirrorBackupAt: now, updatedAt: now })
+          .where(eq(settings.id, 1))
+          .run();
+      }
+    } catch (error) {
+      mirrorError = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  return { created, path: targetPath, pruned, mirrorPath, mirrorError };
+}
+
+/**
+ * Create a weekly full ZIP backup (DB + all files) and copy to `HUB_BACKUP_MIRROR_DIR`
+ * when configured. Keeps the latest 16 weekly archives.
+ */
+export function createWeeklyFullZipBackup(
+  ctx: HubContext,
+  options?: { today?: string; force?: boolean; keepWeeks?: number },
+): WeeklyBackupResult {
+  const today = options?.today ?? todayBrussels();
+  const keepWeeks = options?.keepWeeks ?? 16;
+  const week = isoWeekInfo(today).week;
+  const weeklyDir = path.join(ctx.dataDir, "backups", "weekly");
+  mkdirSync(weeklyDir, { recursive: true });
+
+  const fileName = `hub-full-${week}.zip`;
+  const targetPath = path.join(weeklyDir, fileName);
+  let created = false;
+  if (!existsSync(targetPath) || options?.force) {
+    const zipBytes = exportZipBackup(ctx);
+    writeFileSync(targetPath, zipBytes);
+    created = true;
+    pruneMatchingFiles(weeklyDir, WEEKLY_BACKUP_RE, keepWeeks);
+  }
+
+  const now = nowIso();
+  if (created) {
+    ctx.db
+      .update(settings)
+      .set({ lastBackupAt: now, updatedAt: now })
+      .where(eq(settings.id, 1))
+      .run();
+  }
+
+  let mirrorPath: string | null = null;
+  let mirrorError: string | null = null;
+  const mirrorRoot = resolveBackupMirrorDir(ctx);
+  if (mirrorRoot) {
+    try {
+      const mirrorWeekly = path.join(mirrorRoot, "weekly");
+      mkdirSync(mirrorWeekly, { recursive: true });
+      mirrorPath = path.join(mirrorWeekly, fileName);
+      if (!existsSync(mirrorPath) || created || options?.force) {
+        copyFileSync(targetPath, mirrorPath);
+        pruneMatchingFiles(mirrorWeekly, WEEKLY_BACKUP_RE, keepWeeks);
+        ctx.db
+          .update(settings)
+          .set({ lastMirrorBackupAt: now, updatedAt: now })
+          .where(eq(settings.id, 1))
+          .run();
+      }
+    } catch (error) {
+      mirrorError = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  return { created, path: targetPath, mirrorPath, mirrorError };
+}
+
+/** Report backup freshness and warn if the last successful backup is older than 7 days. */
+export function getBackupHealth(
+  ctx: HubContext,
+  now: Date = new Date(),
+): BackupHealth {
+  const s = ctx.db.select().from(settings).where(eq(settings.id, 1)).get();
+  const mirrorDir = resolveBackupMirrorDir(ctx);
+  const lastBackupAt = s?.lastBackupAt ?? null;
+  const lastMirrorBackupAt = s?.lastMirrorBackupAt ?? null;
+
+  let daysSinceLastBackup: number | null = null;
+  if (lastBackupAt) {
+    const parsed = Date.parse(lastBackupAt);
+    if (!Number.isNaN(parsed)) {
+      daysSinceLastBackup = Math.max(
+        0,
+        Math.floor((now.getTime() - parsed) / 86_400_000),
+      );
+    }
+  }
+
+  return {
+    lastBackupAt,
+    lastMirrorBackupAt,
+    mirrorDir,
+    mirrorConfigured: Boolean(mirrorDir),
+    daysSinceLastBackup,
+    isStale: daysSinceLastBackup === null || daysSinceLastBackup > 7,
+  };
 }
 
 export function listSnapshots(ctx: HubContext) {
   const backupsDir = path.join(ctx.dataDir, "backups");
   if (!existsSync(backupsDir)) return [];
-  return readdirSync(backupsDir)
-    .filter((f) => f.endsWith(".sqlite") || f.endsWith(".zip"))
-    .sort()
-    .reverse()
-    .map((name) => {
-      const full = path.join(backupsDir, name);
-      const st = statSync(full);
-      return {
-        name,
+  const items: { name: string; sizeBytes: number; modifiedAt: string }[] = [];
+  for (const f of readdirSync(backupsDir)) {
+    if (f.endsWith(".sqlite") || f.endsWith(".zip")) {
+      const st = statSync(path.join(backupsDir, f));
+      items.push({
+        name: f,
         sizeBytes: st.size,
         modifiedAt: st.mtime.toISOString(),
-      };
-    });
+      });
+    }
+  }
+  const weeklyDir = path.join(backupsDir, "weekly");
+  if (existsSync(weeklyDir)) {
+    for (const f of readdirSync(weeklyDir)) {
+      if (f.endsWith(".zip")) {
+        const st = statSync(path.join(weeklyDir, f));
+        items.push({
+          name: `weekly/${f}`,
+          sizeBytes: st.size,
+          modifiedAt: st.mtime.toISOString(),
+        });
+      }
+    }
+  }
+  return items.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
 }
 
 /** Export the entire relational database as human-readable validated JSON. */
@@ -113,6 +285,9 @@ export function exportJsonBackup(ctx: HubContext): HubBackupPayload {
       ownerSince: s.ownerSince,
       staleAfterDays: s.staleAfterDays,
       defaultLanguage: s.defaultLanguage,
+      backupMirrorDir: s.backupMirrorDir,
+      lastBackupAt: s.lastBackupAt,
+      lastMirrorBackupAt: s.lastMirrorBackupAt,
       updatedAt: s.updatedAt,
     },
     companies: ctx.db.select().from(companies).orderBy(asc(companies.id)).all(),
@@ -351,7 +526,6 @@ export function applyBackupImport(
   const { payload, files } = parseBackupInput(input);
   const preview = previewBackupImport(ctx, input);
 
-  // Automatic pre-import backup before modifying anything.
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
   const preImportBackupPath = path.join(
     ctx.dataDir,
@@ -361,7 +535,6 @@ export function applyBackupImport(
   mkdirSync(path.dirname(preImportBackupPath), { recursive: true });
   ctx.sqlite.exec(`VACUUM INTO ${sqlStringLiteral(preImportBackupPath)};`);
 
-  // Write binary files safely inside HUB_DATA_DIR/files/.
   for (const [rel, data] of files) {
     const dest = resolveSafeDataPath(ctx.dataDir, rel);
     mkdirSync(path.dirname(dest), { recursive: true });
@@ -369,7 +542,6 @@ export function applyBackupImport(
   }
 
   const restoreTx = ctx.sqlite.transaction(() => {
-    // Delete in reverse FK order.
     ctx.db.delete(evidence).run();
     ctx.db.delete(sentAttachments).run();
     ctx.db.delete(documents).run();
@@ -387,6 +559,9 @@ export function applyBackupImport(
         ownerSince: payload.settings.ownerSince,
         staleAfterDays: payload.settings.staleAfterDays,
         defaultLanguage: payload.settings.defaultLanguage,
+        backupMirrorDir: payload.settings.backupMirrorDir ?? null,
+        lastBackupAt: payload.settings.lastBackupAt ?? null,
+        lastMirrorBackupAt: payload.settings.lastMirrorBackupAt ?? null,
         updatedAt: payload.settings.updatedAt,
       })
       .where(eq(settings.id, 1))
