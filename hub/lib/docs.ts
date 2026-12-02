@@ -170,8 +170,6 @@ export async function freezeDocument(
       sha,
       size: pdf.length,
       mime: "application/pdf",
-      provenance: "original",
-      note: "",
       date,
       createdAt: now(),
     };

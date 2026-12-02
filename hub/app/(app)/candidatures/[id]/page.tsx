@@ -45,17 +45,15 @@ export default async function ApplicationPage({ params }: Props) {
         const file = store.files.find(
           (f) => f.documentId === d.id && f.applicationId === id && f.sha,
         );
-        return file
-          ? { id: file.id, name: file.name, provenance: file.provenance }
-          : null;
+        return file ? { id: file.id, name: file.name } : null;
       })(),
     }));
 
   const files = store.files.filter((f) => f.applicationId === id);
-  const missingByLabel: Record<string, number> = {};
+  const waitingByLabel: Record<string, number> = {};
   for (const f of store.files)
-    if (f.provenance === "missing")
-      missingByLabel[f.label] = (missingByLabel[f.label] ?? 0) + 1;
+    if (!f.sha && f.role !== "library")
+      waitingByLabel[f.label] = (waitingByLabel[f.label] ?? 0) + 1;
 
   // Attachments already used elsewhere (the internship evaluation…), once each.
   const library = new Map<string, Attachment>();
@@ -92,7 +90,7 @@ export default async function ApplicationPage({ params }: Props) {
       application={application}
       docs={docs}
       files={files}
-      missingByLabel={missingByLabel}
+      waitingByLabel={waitingByLabel}
       library={[...library.values()]}
       cvTemplates={cvTemplates}
       letters={letters}

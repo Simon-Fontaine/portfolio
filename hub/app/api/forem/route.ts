@@ -1,5 +1,6 @@
 import { short } from "~/lib/dates";
-import { buildReport, defaultPeriod, reportFileName } from "~/lib/forem";
+import { buildReport, defaultPeriod } from "~/lib/forem";
+import { contentDisposition, reportFileName } from "~/lib/names";
 import { printPdf } from "~/lib/pdf";
 import { readProfile } from "~/lib/profile";
 import { readStore } from "~/lib/store";
@@ -46,9 +47,7 @@ export async function GET(request: Request) {
           r.channel,
           r.sent,
           r.status,
-          r.events
-            .map((e) => `${e.date} : ${e.label}${e.note ? ` – ${e.note}` : ""}`)
-            .join("\n"),
+          r.events.map((e) => `${e.date} : ${e.text}`).join("\n"),
           r.offerUrl,
         ]),
       },
@@ -88,7 +87,10 @@ export async function GET(request: Request) {
       headers: {
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="${reportFileName(from, to, "xlsx")}"`,
+        "Content-Disposition": contentDisposition(
+          "attachment",
+          reportFileName(report.name, from, to, "xlsx"),
+        ),
         "Cache-Control": "no-store",
       },
     });
@@ -105,7 +107,10 @@ export async function GET(request: Request) {
     return new Response(new Uint8Array(pdf), {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="${reportFileName(from, to, "pdf")}"`,
+        "Content-Disposition": contentDisposition(
+          "attachment",
+          reportFileName(report.name, from, to, "pdf"),
+        ),
         "Cache-Control": "no-store",
       },
     });

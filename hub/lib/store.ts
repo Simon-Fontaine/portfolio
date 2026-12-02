@@ -48,7 +48,7 @@ function normalizeApplication(raw: Partial<Application>): Application {
     lang: raw.lang === "en" ? "en" : "fr",
     offerUrl: str(raw.offerUrl),
     reference: str(raw.reference),
-    offerText: str(raw.offerText),
+    description: str(raw.description),
     status: raw.status ?? "preparing",
     appliedOn: str(raw.appliedOn),
     next: raw.next?.date || raw.next?.note ? raw.next : null,
@@ -136,8 +136,6 @@ function normalizeFile(raw: Partial<FileRecord>): FileRecord {
     sha: str(raw.sha),
     size: raw.size ?? 0,
     mime: str(raw.mime),
-    provenance: raw.provenance ?? (raw.sha ? "original" : "missing"),
-    note: str(raw.note),
     date: str(raw.date),
     createdAt: str(raw.createdAt) || now(),
   };

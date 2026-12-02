@@ -80,7 +80,8 @@ export interface Application {
   lang: Lang;
   offerUrl: string;
   reference: string;
-  offerText: string;
+  /** One or two plain sentences: what the job is. */
+  description: string;
   status: Status;
   /** Date sent; empty while preparing. */
   appliedOn: string;
@@ -209,9 +210,6 @@ export type Doc = CvDoc | LetterDoc;
 
 // ── Files ────────────────────────────────────────────────────────────────────
 
-export const provenances = ["original", "reconstructed", "missing"] as const;
-export type Provenance = (typeof provenances)[number];
-
 export interface FileRecord {
   id: string;
   applicationId: string | null;
@@ -219,16 +217,17 @@ export interface FileRecord {
   documentId: string | null;
   /** "sent" with an application; "evidence" is a proof (confirmation, e-mail). */
   role: "sent" | "evidence" | "library";
-  /** What it is: "CV", "Lettre de motivation", "Évaluation de stage 3D-Side". */
+  /** What it is: "CV (FR)", "Lettre de motivation", "Évaluation de stage". */
   label: string;
-  /** File name as sent, e.g. "Simon_Fontaine_CV_FR.pdf"; "" when missing. */
+  /** The clean name it leaves Carnet with: "Simon_Fontaine_CV_FR.pdf". */
   name: string;
-  /** SHA-256 of the content (the stored file is fichiers/<sha><ext>). */
+  /**
+   * SHA-256 of the content (stored as fichiers/<sha><ext>). Empty while the
+   * file is still to add: it was sent, the PDF will be added later.
+   */
   sha: string;
   size: number;
   mime: string;
-  provenance: Provenance;
-  note: string;
   date: string;
   createdAt: string;
 }

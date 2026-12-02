@@ -8,6 +8,7 @@ import { headers } from "next/headers";
 import { today } from "./dates";
 import { freezeDocument, newCv, newLetter, writePublicCvs } from "./docs";
 import { saveBlob } from "./files";
+import { attachmentFileName, extensionOf, stem } from "./names";
 import { readProfile } from "./profile";
 import {
   findApplication,
@@ -28,7 +29,6 @@ import type {
   Lang,
   LetterDoc,
   NextStep,
-  Provenance,
   Settings,
   Status,
 } from "./types";
@@ -57,7 +57,7 @@ export async function createApplication(input: {
   channel?: string;
   contact?: string;
   lang?: Lang;
-  offerText?: string;
+  description?: string;
   appliedOn?: string;
 }) {
   const company = clean(input.company);
@@ -75,7 +75,7 @@ export async function createApplication(input: {
       lang: input.lang ?? "fr",
       offerUrl: clean(input.offerUrl),
       reference: "",
-      offerText: clean(input.offerText),
+      description: clean(input.description),
       status: input.appliedOn ? "sent" : "preparing",
       appliedOn: clean(input.appliedOn),
       next: null,
@@ -301,8 +301,6 @@ export async function markSent(
         sha: attachment.sha,
         size: attachment.size,
         mime: attachment.mime,
-        provenance: "original",
-        note: "",
         date,
         createdAt: now(),
       });
@@ -522,8 +520,10 @@ export async function publishPublicCvs() {
 // ── Files ────────────────────────────────────────────────────────────────────
 
 /**
- * Store an uploaded file. With `fillId`, the file completes a record marked
- * "missing" (and every other missing record with the same label, when asked).
+ * Store an uploaded file under its clean name. With `fillId`, the file is
+ * the one a record was waiting for: every record waiting for a file with the
+ * same label gets it too (the internship evaluation, sent with several
+ * applications, is added once).
  */
 export async function uploadFile(form: FormData) {
   const file = form.get("file");
@@ -532,29 +532,26 @@ export async function uploadFile(form: FormData) {
   const data = Buffer.from(await file.arrayBuffer());
   const { sha, size } = saveBlob(data, file.name);
   const role = (form.get("role") as FileRecord["role"]) || "sent";
-  const label = clean(form.get("label")) || file.name.replace(/\.[^.]+$/, "");
-  const provenance = (form.get("provenance") as Provenance) || "original";
   const fillId = clean(form.get("fillId"));
-  const fillAll = form.get("fillAll") === "1";
+  const owner = readProfile().name;
+  const extension = extensionOf(file.name);
   const filled = await mutate((store) => {
+    const target = fillId ? store.files.find((f) => f.id === fillId) : null;
+    if (fillId && !target) throw new Error("Fichier introuvable.");
+    const label = target?.label || clean(form.get("label")) || stem(file.name);
     const patch = {
-      name: file.name,
+      name: attachmentFileName(owner, label, extension),
       sha,
       size,
       mime: file.type || "application/octet-stream",
-      provenance,
     };
-    if (fillId) {
-      const target = store.files.find((f) => f.id === fillId);
-      if (!target) throw new Error("Fichier introuvable.");
-      const targets = fillAll
-        ? store.files.filter(
-            (f) => f.provenance === "missing" && f.label === target.label,
-          )
-        : [target];
+    if (target) {
+      const targets = store.files.filter(
+        (f) => !f.sha && f.label === target.label,
+      );
       for (const t of targets) Object.assign(t, patch);
       // Uploaded once, offered at every future send.
-      if (!store.files.some((f) => f.role === "library" && f.sha === sha))
+      if (!store.files.some((f) => f.role === "library" && f.label === label))
         store.files.push({
           ...target,
           ...patch,
@@ -563,7 +560,6 @@ export async function uploadFile(form: FormData) {
           activityId: null,
           documentId: null,
           role: "library",
-          note: "",
           createdAt: now(),
         });
       return targets.length;
@@ -576,7 +572,6 @@ export async function uploadFile(form: FormData) {
       role,
       label,
       ...patch,
-      note: clean(form.get("note")),
       date: clean(form.get("date")) || today(),
       createdAt: now(),
     });
@@ -586,14 +581,15 @@ export async function uploadFile(form: FormData) {
   return filled;
 }
 
-export async function updateFile(
-  id: string,
-  patch: Partial<Pick<FileRecord, "label" | "note" | "provenance" | "date">>,
-) {
+export async function renameFile(id: string, label: string) {
+  const owner = readProfile().name;
   await mutate((store) => {
     const file = store.files.find((f) => f.id === id);
     if (!file) throw new Error("Fichier introuvable.");
-    Object.assign(file, patch);
+    file.label = label.trim() || file.label;
+    if (file.sha && !file.documentId) {
+      file.name = attachmentFileName(owner, file.label, extensionOf(file.name));
+    }
   });
   refresh();
 }
@@ -612,33 +608,6 @@ export async function deleteFile(id: string) {
 export async function restoreFile(file: FileRecord) {
   await mutate((store) => {
     store.files.push(file);
-  });
-  refresh();
-}
-
-/** Record a sent attachment without its file (to add it later). */
-export async function addMissingAttachment(
-  applicationId: string,
-  label: string,
-  date: string,
-) {
-  await mutate((store) => {
-    store.files.push({
-      id: newId(),
-      applicationId,
-      activityId: null,
-      documentId: null,
-      role: "sent",
-      label: label.trim(),
-      name: "",
-      sha: "",
-      size: 0,
-      mime: "",
-      provenance: "missing",
-      note: "",
-      date: date || today(),
-      createdAt: now(),
-    });
   });
   refresh();
 }

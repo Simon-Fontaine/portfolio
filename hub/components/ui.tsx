@@ -10,6 +10,7 @@ import type {
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react";
+import { channels } from "~/lib/vocab";
 import { Icon, type IconName } from "./icons";
 
 export function cn(...classes: (string | false | null | undefined)[]) {
@@ -230,6 +231,34 @@ export function Select({
         className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-ink-3"
       />
     </span>
+  );
+}
+
+/** The channel of an application, from the fixed list. */
+export function ChannelSelect({
+  value,
+  onChange,
+  className,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  className?: string;
+}) {
+  const options =
+    !value || channels.includes(value) ? channels : [value, ...channels];
+  return (
+    <Select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={className}
+    >
+      <option value="">Choisir…</option>
+      {options.map((c) => (
+        <option key={c} value={c}>
+          {c}
+        </option>
+      ))}
+    </Select>
   );
 }
 

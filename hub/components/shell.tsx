@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
-import { channelSuggestions } from "~/lib/vocab";
 import { Icon, type IconName } from "./icons";
 import { NewApplicationDialog } from "./new-application";
 import { cn } from "./ui";
@@ -186,11 +185,6 @@ export function Shell({
         </div>
       </aside>
       <main className="min-w-0 flex-1">{children}</main>
-      <datalist id="channel-suggestions">
-        {channelSuggestions.map((c) => (
-          <option key={c} value={c} />
-        ))}
-      </datalist>
       <NewApplicationDialog
         open={creating}
         onClose={() => setCreating(false)}

@@ -78,12 +78,9 @@ export function ReportDocument({ report }: { report: Report }) {
                     </span>
                   ) : (
                     row.events.map((e) => (
-                      <div key={`${e.date}-${e.label}-${e.note}`}>
+                      <div key={`${e.date}-${e.text}`}>
                         <span className="whitespace-nowrap">{e.date}</span> :{" "}
-                        {e.label}
-                        {e.note && (
-                          <span className="text-[#444]"> – {e.note}</span>
-                        )}
+                        {e.text}
                       </div>
                     ))
                   )}

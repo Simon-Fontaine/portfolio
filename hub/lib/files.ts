@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { filesDir } from "./paths";
-import type { FileRecord, Store } from "./types";
+import type { FileRecord } from "./types";
 
 const extension = (name: string) => {
   const ext = path.extname(name).toLowerCase();
@@ -48,18 +48,4 @@ const mimes: Record<string, string> = {
 
 export function mimeOf(name: string) {
   return mimes[extension(name)] ?? "application/octet-stream";
-}
-
-/** Files referenced by the data (by stored name), for backups. */
-export function referencedBlobs(store: Store) {
-  const names = new Map<string, FileRecord>();
-  for (const file of store.files)
-    if (file.sha) names.set(`${file.sha}${extension(file.name)}`, file);
-  for (const doc of store.documents)
-    if (doc.lastExport)
-      names.set(`${doc.lastExport.sha}.pdf`, {
-        sha: doc.lastExport.sha,
-        name: "export.pdf",
-      } as FileRecord);
-  return names;
 }

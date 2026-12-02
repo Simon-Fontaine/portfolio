@@ -1,23 +1,21 @@
 "use client";
 /**
- * Files kept with an application or an activity: what was sent (with its
- * provenance) and proofs. A file marked "missing" can be added later, and
- * the same upload can complete every other record missing the same file.
+ * Files kept with an application or an activity: what was sent, and proofs.
+ * A file can be listed before it is added (the internship evaluation, sent
+ * with several applications): adding it once completes every application
+ * that lists it.
  */
 import { useRef, useState, useTransition } from "react";
-import { deleteFile, restoreFile, updateFile, uploadFile } from "~/lib/actions";
-import type { FileRecord, Provenance } from "~/lib/types";
-import { provenanceInfo } from "~/lib/vocab";
+import { deleteFile, renameFile, restoreFile, uploadFile } from "~/lib/actions";
+import type { FileRecord } from "~/lib/types";
 import { Icon } from "./icons";
-import {
-  MenuItem,
-  MenuLabel,
-  MenuSeparator,
-  Popover,
-  toast,
-  toastError,
-} from "./overlays";
-import { Badge, Button, cn, IconButton } from "./ui";
+import { Dialog, MenuItem, Popover, toast, toastError } from "./overlays";
+import { Button, cn, IconButton, Input } from "./ui";
+
+/** Where a stored file is served; the URL ends with its clean name. */
+export function fileUrl(file: Pick<FileRecord, "id" | "name">) {
+  return `/api/files/${file.id}/${encodeURIComponent(file.name || "document.pdf")}`;
+}
 
 function formatSize(bytes: number) {
   if (!bytes) return "";
@@ -37,60 +35,91 @@ function upload(
     form.set("file", file);
     for (const [key, value] of Object.entries(fields)) form.set(key, value);
     try {
-      const count = await uploadFile(form);
-      toast(message(count));
+      toast(message(await uploadFile(form)));
     } catch (error) {
       toastError(error);
     }
   });
 }
 
-function FileRow({
+function RenameDialog({
   file,
-  sameMissing,
+  open,
+  onClose,
 }: {
   file: FileRecord;
-  /** Other records missing a file with the same label. */
-  sameMissing: number;
+  open: boolean;
+  onClose: () => void;
 }) {
+  const [label, setLabel] = useState(file.label);
+  const [pending, start] = useTransition();
+  const save = () =>
+    start(async () => {
+      try {
+        await renameFile(file.id, label);
+        onClose();
+      } catch (error) {
+        toastError(error);
+      }
+    });
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Renommer"
+      description="Le nom du fichier suit : Simon_Fontaine_<nom>."
+      width="sm"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Annuler
+          </Button>
+          <Button variant="primary" busy={pending} onClick={save}>
+            Enregistrer
+          </Button>
+        </>
+      }
+    >
+      <Input
+        autoFocus
+        value={label}
+        className="w-full"
+        onChange={(e) => setLabel(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && save()}
+      />
+    </Dialog>
+  );
+}
+
+function FileRow({ file, waiting }: { file: FileRecord; waiting: number }) {
   const input = useRef<HTMLInputElement>(null);
   const [pending, start] = useTransition();
-  const [fillAll, setFillAll] = useState(true);
-  const info = provenanceInfo[file.provenance];
-  const missing = file.provenance === "missing";
+  const [renaming, setRenaming] = useState(false);
+  const toAdd = !file.sha;
 
   return (
     <li className="group flex items-center gap-3 py-2">
       <span
         className={cn(
           "flex size-8 shrink-0 items-center justify-center rounded-md",
-          missing ? "bg-red-soft text-red" : "bg-sunken text-ink-3",
+          toAdd
+            ? "border border-dashed border-line-strong text-ink-3"
+            : "bg-sunken text-ink-3",
         )}
       >
-        <Icon name={missing ? "warning" : "clip"} size={15} />
+        <Icon name={toAdd ? "upload" : "clip"} size={15} />
       </span>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="truncate font-medium">
-            {file.label || file.name}
-          </span>
-          {file.provenance !== "original" && (
-            <span title={info.hint}>
-              <Badge tone={info.tone}>{info.label}</Badge>
-            </span>
-          )}
-        </div>
+        <div className="truncate font-medium">{file.label}</div>
         <div className="truncate text-sm text-ink-3">
-          {[
-            file.name,
-            formatSize(file.size),
-            file.note || (missing ? "Le fichier n'est pas archivé" : ""),
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          {toAdd
+            ? waiting > 1
+              ? `PDF à ajouter, une fois pour ${waiting} candidatures`
+              : "PDF à ajouter"
+            : [file.name, formatSize(file.size)].filter(Boolean).join(" · ")}
         </div>
       </div>
-      {missing ? (
+      {toAdd ? (
         <>
           <input
             ref={input}
@@ -100,82 +129,28 @@ function FileRow({
               const chosen = e.target.files?.[0];
               e.target.value = "";
               if (!chosen) return;
-              upload(
-                chosen,
-                {
-                  fillId: file.id,
-                  fillAll: fillAll && sameMissing > 0 ? "1" : "",
-                  provenance: "original",
-                },
-                start,
-                (count) =>
-                  count > 1
-                    ? `Fichier ajouté à ${count} candidatures`
-                    : "Fichier ajouté",
+              upload(chosen, { fillId: file.id }, start, (count) =>
+                count > 1
+                  ? `Ajouté aux ${count} candidatures`
+                  : "Fichier ajouté",
               );
             }}
           />
-          {sameMissing > 0 ? (
-            <Popover
-              align="end"
-              className="w-80 p-3"
-              button={(props) => (
-                <Button size="sm" icon="upload" busy={pending} {...props}>
-                  Ajouter le fichier
-                </Button>
-              )}
-            >
-              {(close) => (
-                <div className="flex flex-col gap-3">
-                  <p className="text-base">
-                    Ce fichier manque aussi pour{" "}
-                    <strong>
-                      {sameMissing} autre{sameMissing > 1 ? "s" : ""}{" "}
-                      candidature
-                      {sameMissing > 1 ? "s" : ""}
-                    </strong>
-                    .
-                  </p>
-                  <label className="flex items-center gap-2 text-base">
-                    <input
-                      type="checkbox"
-                      checked={fillAll}
-                      onChange={(e) => setFillAll(e.target.checked)}
-                      className="size-4 accent-[var(--accent)]"
-                    />
-                    L'ajouter partout
-                  </label>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    icon="upload"
-                    onClick={() => {
-                      close();
-                      input.current?.click();
-                    }}
-                  >
-                    Choisir le PDF envoyé
-                  </Button>
-                </div>
-              )}
-            </Popover>
-          ) : (
-            <Button
-              size="sm"
-              icon="upload"
-              busy={pending}
-              onClick={() => input.current?.click()}
-            >
-              Ajouter le fichier
-            </Button>
-          )}
+          <Button
+            size="sm"
+            icon="upload"
+            busy={pending}
+            onClick={() => input.current?.click()}
+          >
+            Ajouter le PDF
+          </Button>
         </>
       ) : (
         <a
-          href={`/api/files/${file.id}`}
+          href={fileUrl(file)}
           target="_blank"
           rel="noreferrer"
-          title="Ouvrir le fichier"
+          title={`Ouvrir ${file.name}`}
           className="flex size-8 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-hover hover:text-ink"
         >
           <Icon name="eye" size={16} />
@@ -189,23 +164,17 @@ function FileRow({
       >
         {(close) => (
           <>
-            <MenuLabel>Provenance</MenuLabel>
-            {(["original", "reconstructed", "missing"] as Provenance[])
-              .filter((p) => (p === "missing" ? !file.sha : Boolean(file.sha)))
-              .map((p) => (
-                <MenuItem
-                  key={p}
-                  icon={file.provenance === p ? "check" : undefined}
-                  hint={provenanceInfo[p].hint}
-                  onSelect={() => {
-                    close();
-                    updateFile(file.id, { provenance: p }).catch(toastError);
-                  }}
-                >
-                  {provenanceInfo[p].label}
-                </MenuItem>
-              ))}
-            <MenuSeparator />
+            {!file.documentId && (
+              <MenuItem
+                icon="pen"
+                onSelect={() => {
+                  close();
+                  setRenaming(true);
+                }}
+              >
+                Renommer
+              </MenuItem>
+            )}
             <MenuItem
               icon="trash"
               danger
@@ -228,18 +197,24 @@ function FileRow({
           </>
         )}
       </Popover>
+      <RenameDialog
+        key={renaming ? "open" : "closed"}
+        file={file}
+        open={renaming}
+        onClose={() => setRenaming(false)}
+      />
     </li>
   );
 }
 
 export function FileList({
   files,
-  missingByLabel,
+  waitingByLabel,
   className,
 }: {
   files: FileRecord[];
-  /** How many records in all the data miss each label. */
-  missingByLabel: Record<string, number>;
+  /** How many records, in all the data, wait for a file with each label. */
+  waitingByLabel: Record<string, number>;
   className?: string;
 }) {
   if (!files.length) return null;
@@ -249,11 +224,7 @@ export function FileList({
         <FileRow
           key={file.id}
           file={file}
-          sameMissing={
-            file.provenance === "missing"
-              ? Math.max(0, (missingByLabel[file.label] ?? 1) - 1)
-              : 0
-          }
+          waiting={waitingByLabel[file.label] ?? 1}
         />
       ))}
     </ul>

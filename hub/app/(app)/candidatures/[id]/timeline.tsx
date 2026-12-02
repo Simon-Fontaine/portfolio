@@ -180,35 +180,25 @@ function EventRow({
       />
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-baseline gap-x-2">
-            <span className="font-medium">{info.label}</span>
-            <span
-              className="text-sm text-ink-3 tabular"
-              title={describe(event.date)}
-            >
+          {/* The note is the sentence; the kind is a quiet tag. */}
+          <p className="font-medium">{event.note || info.label}</p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-ink-3">
+            <span className="tabular" title={describe(event.date)}>
               {compact(event.date)}
               {event.time && ` à ${event.time.replace(":", " h ")}`}
             </span>
+            {event.note && <span>· {info.label}</span>}
+            {event.place && (
+              <span>
+                ·{" "}
+                <Icon name="pin" size={12} className="mr-0.5 -mt-0.5 inline" />
+                {event.place}
+              </span>
+            )}
             {upcoming && (
-              <span className="text-sm font-medium text-accent">à venir</span>
+              <span className="font-medium text-accent">· à venir</span>
             )}
           </div>
-          {(event.note || event.place) && (
-            <p className="mt-0.5 text-ink-2">
-              {event.note}
-              {event.place && (
-                <span className="text-ink-3">
-                  {event.note ? " · " : ""}
-                  <Icon
-                    name="pin"
-                    size={12}
-                    className="mr-0.5 -mt-0.5 inline"
-                  />
-                  {event.place}
-                </span>
-              )}
-            </p>
-          )}
         </div>
         <div className="flex opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
           <IconButton

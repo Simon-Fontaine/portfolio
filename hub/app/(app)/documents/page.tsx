@@ -33,15 +33,8 @@ export default function DocumentsPage() {
       docs: store.documents
         .filter((d) => d.applicationId === application.id)
         .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "cv" ? -1 : 1)),
-      sentCv: store.files.find(
-        (f) =>
-          f.applicationId === application.id &&
-          f.role === "sent" &&
-          f.label.startsWith("CV") &&
-          !f.documentId,
-      ),
     }))
-    .filter((row) => row.docs.length > 0 || row.sentCv)
+    .filter((row) => row.docs.length > 0)
     .sort((a, b) => {
       const draftA = a.docs.some((d) => !d.sentAt);
       const draftB = b.docs.some((d) => !d.sentAt);
@@ -130,7 +123,7 @@ export default function DocumentsPage() {
           </p>
         ) : (
           <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
-            {byApplication.map(({ application, docs, sentCv }) => (
+            {byApplication.map(({ application, docs }) => (
               <li
                 key={application.id}
                 className="flex items-center gap-4 px-4 py-3"
@@ -147,22 +140,6 @@ export default function DocumentsPage() {
                   </div>
                 </Link>
                 <div className="flex shrink-0 flex-wrap justify-end gap-2">
-                  {sentCv && (
-                    <a
-                      href={`/api/files/${sentCv.id}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex h-7 items-center gap-1.5 rounded-md border border-line px-2.5 text-sm text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
-                      title={
-                        sentCv.provenance === "reconstructed"
-                          ? "PDF reconstitué"
-                          : sentCv.name
-                      }
-                    >
-                      <Icon name="clip" size={13} />
-                      {sentCv.label}
-                    </a>
-                  )}
                   {docs.map((doc) => (
                     <Link
                       key={doc.id}

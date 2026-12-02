@@ -1,5 +1,6 @@
 import { documentPdf } from "~/lib/docs";
 import { pdfName } from "~/lib/letter";
+import { contentDisposition } from "~/lib/names";
 import { pageCount } from "~/lib/pdf";
 import { readProfile } from "~/lib/profile";
 import { mutate, readStore } from "~/lib/store";
@@ -37,7 +38,10 @@ export async function GET(
     return new Response(new Uint8Array(pdf), {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `${url.searchParams.has("view") ? "inline" : "attachment"}; filename="${name}"`,
+        "Content-Disposition": contentDisposition(
+          url.searchParams.has("view") ? "inline" : "attachment",
+          name,
+        ),
         "X-Page-Count": String(pageCount(pdf)),
         "Cache-Control": "no-store",
       },

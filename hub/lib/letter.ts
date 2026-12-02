@@ -3,6 +3,7 @@ import type { Profile } from "@/content/types";
 import { type Field, type HeaderView, headerOf, tr } from "./cv";
 import { letterDate } from "./dates";
 import { docLabels } from "./labels";
+import { cvFileName, letterFileName } from "./names";
 import type { Application, CvDoc, Doc, Lang, LetterDoc } from "./types";
 
 /** "Mme Dupont (RH)" → "Madame Dupont,"; otherwise the usual greeting. */
@@ -98,27 +99,16 @@ export function resolveLetter(
   };
 }
 
-function ascii(text: string) {
-  return text
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^A-Za-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "");
-}
-
-/** "Simon_Fontaine_CV_FR.pdf", "Simon_Fontaine_Lettre_de_motivation_Acme.pdf". */
+/** The file name a document leaves Carnet with (see names.ts). */
 export function pdfName(
   doc: Doc,
   profile: Profile,
   application: Application | null,
   lang: Lang = doc.lang,
 ) {
-  const stem = ascii(profile.name);
-  if (doc.kind === "cv") return `${stem}_CV_${lang.toUpperCase()}.pdf`;
-  const company = application ? ascii(application.company) : "";
-  const kind = lang === "fr" ? "Lettre" : "Cover_Letter";
-  if (company) return `${stem}_${kind}_${company}.pdf`;
-  return `${stem}_${lang === "fr" ? "Lettre_de_motivation" : "Cover_Letter"}.pdf`;
+  return doc.kind === "cv"
+    ? cvFileName(profile.name, lang)
+    : letterFileName(profile.name, lang, application?.company ?? "");
 }
 
 export function docTitle(

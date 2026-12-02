@@ -1,12 +1,6 @@
 /** Words of the interface for the model's values, and their colours. */
 import type { Tone } from "~/components/ui";
-import type {
-  ActivityKind,
-  ApplicationKind,
-  EventKind,
-  Provenance,
-  Status,
-} from "./types";
+import type { ActivityKind, ApplicationKind, EventKind, Status } from "./types";
 
 export const statusInfo: Record<
   Status,
@@ -57,7 +51,7 @@ export const kindInfo: Record<
 > = {
   offer: { label: "Réponse à une offre", short: "Offre" },
   spontaneous: { label: "Candidature spontanée", short: "Spontanée" },
-  agency: { label: "Via une agence", short: "Agence" },
+  agency: { label: "Agence d'intérim", short: "Intérim" },
 };
 
 export const eventInfo: Record<
@@ -73,62 +67,66 @@ export const eventInfo: Record<
   acknowledged: {
     label: "Accusé de réception",
     tone: "grey",
-    placeholder: "Par e-mail, sur le portail…",
+    placeholder: "Accusé de réception par e-mail",
   },
   reply: {
     label: "Réponse",
     tone: "blue",
-    placeholder: "Ce que dit la réponse, en une phrase",
+    placeholder: "Pas de poste pour l'instant, rappel en janvier",
   },
   invitation: {
     label: "Invitation",
     tone: "violet",
-    placeholder: "À un test, à un entretien…",
+    placeholder: "Invitation à un entretien RH",
     status: "in_process",
   },
   interview: {
     label: "Entretien",
     tone: "violet",
-    placeholder: "Avec qui, combien de temps",
+    placeholder: "Entretien RH en visio, 30 min",
     status: "in_process",
     scheduled: true,
   },
   test: {
     label: "Test",
     tone: "violet",
-    placeholder: "Test technique, de logique…",
+    placeholder: "Test technique en ligne réussi",
     status: "in_process",
     scheduled: true,
   },
   followup: {
     label: "Relance",
     tone: "grey",
-    placeholder: "Par e-mail, par téléphone…",
+    placeholder: "Relance par e-mail",
   },
   message: {
     label: "Échange",
     tone: "grey",
-    placeholder: "Disponibilités envoyées, question posée…",
+    placeholder: "Disponibilités envoyées pour l'entretien",
   },
   rejection: {
     label: "Refus",
     tone: "red",
-    placeholder: "La raison donnée, s'il y en a une",
+    placeholder: "Refus après l'entretien final",
     status: "rejected",
   },
   offer: {
     label: "Offre d'emploi",
     tone: "green",
-    placeholder: "Poste, conditions…",
+    placeholder: "Offre reçue : CDI, début en janvier",
     status: "offer",
   },
   undelivered: {
     label: "Non remise",
     tone: "red",
-    placeholder: "Ce qui n'a pas fonctionné",
+    placeholder: "E-mail non remis",
     status: "undelivered",
   },
-  note: { label: "Note", tone: "grey", placeholder: "Le fait, en une phrase" },
+  note: {
+    label: "Note",
+    tone: "grey",
+    placeholder: "Candidature toujours active sur le portail",
+  },
 };
 
 export const activityInfo: Record<ActivityKind, { label: string; tone: Tone }> =
@@ -143,39 +141,16 @@ export const activityInfo: Record<ActivityKind, { label: string; tone: Tone }> =
     other: { label: "Autre", tone: "grey" },
   };
 
-export const provenanceInfo: Record<
-  Provenance,
-  { label: string; tone: Tone; hint: string }
-> = {
-  original: {
-    label: "Original",
-    tone: "green",
-    hint: "Le fichier exact envoyé",
-  },
-  reconstructed: {
-    label: "Reconstitué",
-    tone: "amber",
-    hint: "Recréé après coup : peut différer du fichier envoyé",
-  },
-  missing: {
-    label: "Manquant",
-    tone: "red",
-    hint: "Envoyé, mais le fichier n'est pas archivé",
-  },
-};
-
-/** Channels offered as suggestions (any text is accepted). */
-export const channelSuggestions = [
+/** The ways an application is sent: a fixed list, chosen in a menu. */
+export const channels = [
   "Site de l'entreprise",
-  "Site de l'agence",
+  "Portail carrières",
   "Indeed",
   "LinkedIn",
-  "Le Forem",
   "Guide Social",
-  "Jobat",
-  "StepStone",
+  "Le Forem",
   "E-mail",
-  "Téléphone",
+  "Agence d'intérim",
   "Sur place",
-  "Salon de l'emploi",
+  "Autre",
 ];

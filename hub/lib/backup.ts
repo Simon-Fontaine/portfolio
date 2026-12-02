@@ -16,7 +16,8 @@ import {
 import path from "node:path";
 import type { Profile } from "@/content/types";
 import { today } from "./dates";
-import { blobPath, hasBlob, referencedBlobs } from "./files";
+import { blobPath, hasBlob, saveBlob } from "./files";
+import { ascii, shortOrganisation } from "./names";
 import { backupsDir, filesDir, profileFile, storeFile } from "./paths";
 import { normalizeStore, writeJson } from "./store";
 import type { Store } from "./types";
@@ -30,18 +31,38 @@ function currentStore(): Store {
     : normalizeStore({});
 }
 
+/**
+ * The zip: carnet.json, profile.json, and every file under its clean name,
+ * by application (candidatures/2026-11-25 Acme/…), activity
+ * (demarches/…) or reusable attachment (pieces-jointes/…).
+ */
 export function backupZip(): Buffer {
   const entries: ZipEntry[] = [];
   if (existsSync(storeFile))
     entries.push({ name: "carnet.json", data: readFileSync(storeFile) });
   if (existsSync(profileFile))
     entries.push({ name: "profile.json", data: readFileSync(profileFile) });
-  for (const [stored, record] of referencedBlobs(currentStore())) {
-    if (hasBlob(record))
-      entries.push({
-        name: `fichiers/${stored}`,
-        data: readFileSync(blobPath(record.sha, record.name)),
-      });
+  const store = currentStore();
+  const used = new Set<string>();
+  for (const file of store.files) {
+    if (!hasBlob(file)) continue;
+    const application = store.applications.find(
+      (a) => a.id === file.applicationId,
+    );
+    const activity = store.activities.find((a) => a.id === file.activityId);
+    const folder = application
+      ? `candidatures/${application.appliedOn || "en-preparation"} ${shortOrganisation(application.company)}`
+      : activity
+        ? `demarches/${activity.date} ${ascii(activity.title).slice(0, 40)}`
+        : file.role === "library"
+          ? "pieces-jointes"
+          : "documents";
+    const base = file.name || `${file.sha.slice(0, 8)}.pdf`;
+    let name = `${folder}/${base}`;
+    for (let n = 2; used.has(name); n++)
+      name = `${folder}/${base.replace(/(\.[^.]+)?$/, ` (${n})$1`)}`;
+    used.add(name);
+    entries.push({ name, data: readFileSync(blobPath(file.sha, file.name)) });
   }
   return zip(entries);
 }
@@ -108,12 +129,10 @@ export function restoreBackup(buffer: Buffer) {
   );
 
   mkdirSync(filesDir, { recursive: true });
-  for (const entry of entries) {
-    const match = /^fichiers\/([0-9a-f]{64}(\.[a-z0-9]{1,8})?)$/.exec(
-      entry.name,
-    );
-    if (match) writeFileSync(path.join(filesDir, match[1]), entry.data);
-  }
+  // Files are recognised by their content, whatever their path in the zip.
+  for (const entry of entries)
+    if (entry.name !== "carnet.json" && entry.name !== "profile.json")
+      saveBlob(entry.data, entry.name);
   writeJson(storeFile, store);
   if (profile) writeJson(profileFile, profile);
   return {

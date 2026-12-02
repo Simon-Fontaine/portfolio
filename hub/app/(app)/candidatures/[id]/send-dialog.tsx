@@ -6,7 +6,13 @@
 import { useState, useTransition } from "react";
 import { DateField } from "~/components/date-field";
 import { Dialog, toast, toastError } from "~/components/overlays";
-import { Button, Checkbox, Field, Input, Select } from "~/components/ui";
+import {
+  Button,
+  ChannelSelect,
+  Checkbox,
+  Field,
+  Select,
+} from "~/components/ui";
 import { markSent } from "~/lib/actions";
 import { addDays, describe, today } from "~/lib/dates";
 import type { Application } from "~/lib/types";
@@ -31,7 +37,14 @@ export function SendDialog({
   const hasCv = docs.some((d) => d.kind === "cv");
   const [date, setDate] = useState(today());
   const [channel, setChannel] = useState(application.channel);
-  const [selected, setSelected] = useState<string[]>(unsent.map((d) => d.id));
+  // The newest CV and the newest letter: earlier versions stay unticked.
+  const newest = (kind: DocCard["kind"]) =>
+    unsent
+      .filter((d) => d.kind === kind)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]?.id;
+  const [selected, setSelected] = useState<string[]>(
+    [newest("cv"), newest("letter")].filter((id): id is string => Boolean(id)),
+  );
   const [template, setTemplate] = useState(
     hasCv
       ? ""
@@ -94,12 +107,7 @@ export function SendDialog({
             <DateField value={date} onChange={setDate} prefer="past" />
           </Field>
           <Field label="Par">
-            <Input
-              value={channel}
-              list="channel-suggestions"
-              placeholder="Site, Indeed, e-mail…"
-              onChange={(e) => setChannel(e.target.value)}
-            />
+            <ChannelSelect value={channel} onChange={setChannel} />
           </Field>
         </div>
 

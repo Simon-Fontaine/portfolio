@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { CvPaper, LetterPaper } from "~/components/paper";
 import { resolveCv } from "~/lib/cv";
 import { profileFor } from "~/lib/docs";
-import { resolveLetter } from "~/lib/letter";
+import { pdfName, resolveLetter } from "~/lib/letter";
+import { stem } from "~/lib/names";
 import { readProfile } from "~/lib/profile";
 import { readStore } from "~/lib/store";
 import type { Lang } from "~/lib/types";
@@ -23,18 +24,17 @@ async function load({ params, searchParams }: Props) {
     query.lang === "en" || query.lang === "fr" ? query.lang : doc.lang;
   const profile = profileFor(doc, readProfile());
   const phone = query.public ? "" : store.settings.phone;
-  return { doc, lang, profile, phone };
+  const application =
+    store.applications.find((a) => a.id === doc.applicationId) ?? null;
+  return { doc, lang, profile, phone, application };
 }
 
+/** The PDF's title is its file name, without ".pdf". */
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const { doc, profile, lang } = await load(props);
-  const what =
-    doc.kind === "cv"
-      ? "CV"
-      : lang === "fr"
-        ? "Lettre de motivation"
-        : "Cover letter";
-  return { title: { absolute: `${profile.name} – ${what}` } };
+  const { doc, profile, lang, application } = await load(props);
+  return {
+    title: { absolute: stem(pdfName(doc, profile, application, lang)) },
+  };
 }
 
 /** A bare document, printed to PDF by Chrome (see lib/pdf.ts). */

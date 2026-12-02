@@ -1,12 +1,16 @@
 import { revalidatePath } from "next/cache";
 import { backupName, backupZip, restoreBackup } from "~/lib/backup";
+import { contentDisposition } from "~/lib/names";
 
 /** Download a backup: carnet.json, profile.json and every stored file. */
 export async function GET() {
   return new Response(new Uint8Array(backupZip()), {
     headers: {
       "Content-Type": "application/zip",
-      "Content-Disposition": `attachment; filename="${backupName("carnet-sauvegarde")}"`,
+      "Content-Disposition": contentDisposition(
+        "attachment",
+        backupName("carnet-sauvegarde"),
+      ),
       "Cache-Control": "no-store",
     },
   });

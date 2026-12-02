@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState, useTransition } from "react";
 import { DateField } from "~/components/date-field";
-import { AddFileButton, FileList } from "~/components/file-list";
+import { AddFileButton, FileList, fileUrl } from "~/components/file-list";
 import { Icon } from "~/components/icons";
 import {
   InlineDate,
@@ -22,7 +22,6 @@ import { Page } from "~/components/shell";
 import {
   Badge,
   Button,
-  ButtonLink,
   Card,
   cn,
   dotTones,
@@ -39,15 +38,9 @@ import {
   updateApplication,
 } from "~/lib/actions";
 import { addDays, compact, describe, relative, today } from "~/lib/dates";
-import type {
-  Application,
-  FileRecord,
-  Lang,
-  NextStep,
-  Provenance,
-} from "~/lib/types";
+import type { Application, FileRecord, Lang, NextStep } from "~/lib/types";
 import { statuses } from "~/lib/types";
-import { kindInfo, statusInfo } from "~/lib/vocab";
+import { channels, kindInfo, statusInfo } from "~/lib/vocab";
 import { SendDialog } from "./send-dialog";
 import { Timeline } from "./timeline";
 
@@ -60,7 +53,7 @@ export interface DocCard {
   updatedAt: string;
   thumb: ReactNode;
   /** The frozen PDF, once sent. */
-  pdf: { id: string; name: string; provenance: Provenance } | null;
+  pdf: { id: string; name: string } | null;
 }
 
 export interface Attachment {
@@ -240,14 +233,14 @@ function DocumentsCard({
   application,
   docs,
   files,
-  missingByLabel,
+  waitingByLabel,
   cvTemplates,
   letters,
 }: {
   application: Application;
   docs: DocCard[];
   files: FileRecord[];
-  missingByLabel: Record<string, number>;
+  waitingByLabel: Record<string, number>;
   cvTemplates: { id: string; title: string; lang: string; isPublic: boolean }[];
   letters: { id: string; title: string; lang: string }[];
 }) {
@@ -316,20 +309,14 @@ function DocumentsCard({
               </div>
               {doc.pdf && (
                 <a
-                  href={`/api/files/${doc.pdf.id}`}
+                  href={fileUrl(doc.pdf)}
                   target="_blank"
                   rel="noreferrer"
-                  title={
-                    doc.pdf.provenance === "reconstructed"
-                      ? `Recréé après coup : peut différer du fichier envoyé (${doc.pdf.name})`
-                      : `Le PDF envoyé : ${doc.pdf.name}`
-                  }
+                  title={doc.pdf.name}
                   className="relative z-10 flex h-7 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-sm font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
                 >
                   <Icon name="eye" size={14} />
-                  {doc.pdf.provenance === "reconstructed"
-                    ? "PDF reconstitué"
-                    : "PDF envoyé"}
+                  PDF envoyé
                 </a>
               )}
               <span className="flex items-center gap-1 text-sm font-medium text-ink-2 group-hover:text-accent">
@@ -458,13 +445,13 @@ function DocumentsCard({
               ? ` le ${compact(application.appliedOn)}`
               : ""}
           </div>
-          <FileList files={sentFiles} missingByLabel={missingByLabel} />
+          <FileList files={sentFiles} waitingByLabel={waitingByLabel} />
         </div>
       )}
       {proofs.length > 0 && (
         <div className="mt-3">
           <div className="mb-1 text-sm font-medium text-ink-3">Preuves</div>
-          <FileList files={proofs} missingByLabel={missingByLabel} />
+          <FileList files={proofs} waitingByLabel={waitingByLabel} />
         </div>
       )}
       {docs.length === 0 && sentFiles.length === 0 && application.appliedOn && (
@@ -518,11 +505,16 @@ function DetailsCard({ application }: { application: Application }) {
         }))}
         onSave={(kind) => updateApplication(application.id, { kind })}
       />
-      <InlineField
+      <InlineSelect
         label="Canal"
         value={application.channel}
-        onSave={save("channel")}
-        placeholder="Site, Indeed, e-mail…"
+        options={[
+          ...(application.channel && !channels.includes(application.channel)
+            ? [application.channel]
+            : []),
+          ...channels,
+        ].map((c) => ({ value: c, label: c }))}
+        onSave={(channel) => updateApplication(application.id, { channel })}
       />
       <InlineField
         label="Contact"
@@ -563,7 +555,7 @@ export function ApplicationView({
   application,
   docs,
   files,
-  missingByLabel,
+  waitingByLabel,
   library,
   cvTemplates,
   letters,
@@ -571,7 +563,7 @@ export function ApplicationView({
   application: Application;
   docs: DocCard[];
   files: FileRecord[];
-  missingByLabel: Record<string, number>;
+  waitingByLabel: Record<string, number>;
   library: Attachment[];
   cvTemplates: { id: string; title: string; lang: string; isPublic: boolean }[];
   letters: { id: string; title: string; lang: string }[];
@@ -587,7 +579,7 @@ export function ApplicationView({
       application={application}
       docs={docs}
       files={files}
-      missingByLabel={missingByLabel}
+      waitingByLabel={waitingByLabel}
       cvTemplates={cvTemplates}
       letters={letters}
     />
@@ -623,11 +615,36 @@ export function ApplicationView({
             {[
               application.position,
               application.location,
-              kindInfo[application.kind].label,
+              // "Candidature spontanée – …" already says it.
+              application.position.startsWith(kindInfo[application.kind].label)
+                ? ""
+                : kindInfo[application.kind].label,
             ]
               .filter(Boolean)
               .join(" · ")}
+            {application.offerUrl && (
+              <a
+                href={application.offerUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="ml-3 inline-flex items-center gap-1 text-sm text-accent hover:underline"
+              >
+                Voir l'annonce
+                <Icon name="external" size={12} />
+              </a>
+            )}
           </p>
+          <div className="mt-3 max-w-2xl text-ink-2">
+            <InlineField
+              label=""
+              multiline
+              value={application.description}
+              placeholder="Décrire le poste en une ou deux phrases"
+              onSave={(description) =>
+                updateApplication(application.id, { description })
+              }
+            />
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <StatusMenu application={application} />
@@ -726,7 +743,6 @@ export function ApplicationView({
               {documents}
             </>
           )}
-          <OfferCard application={application} />
         </div>
         <aside className="flex flex-col gap-6">
           <NextStepCard
@@ -756,55 +772,5 @@ export function ApplicationView({
         cvTemplates={cvTemplates}
       />
     </Page>
-  );
-}
-
-function OfferCard({ application }: { application: Application }) {
-  const [open, setOpen] = useState(false);
-  const text = application.offerText;
-  return (
-    <Card
-      title="L'offre"
-      description={
-        text
-          ? undefined
-          : "Collez le texte de l'annonce : il reste disponible même si elle disparaît."
-      }
-      actions={
-        application.offerUrl ? (
-          <ButtonLink
-            href={application.offerUrl}
-            target="_blank"
-            size="sm"
-            variant="ghost"
-            icon="external"
-          >
-            Voir l'annonce
-          </ButtonLink>
-        ) : null
-      }
-    >
-      {text && !open ? (
-        <div className="relative">
-          <p className="line-clamp-6 whitespace-pre-line text-ink-2">{text}</p>
-          <div className="mt-2 flex gap-2">
-            <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
-              Lire et modifier
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <InlineField
-          label=""
-          multiline
-          value={text}
-          placeholder="Coller le texte de l'offre"
-          onSave={async (offerText) => {
-            await updateApplication(application.id, { offerText });
-            setOpen(false);
-          }}
-        />
-      )}
-    </Card>
   );
 }

@@ -27,7 +27,7 @@ export interface ReportRow {
   channel: string;
   sent: string;
   status: string;
-  events: { date: string; label: string; note: string }[];
+  events: { date: string; text: string }[];
 }
 
 export interface ReportActivity {
@@ -102,8 +102,7 @@ export function buildReport(
         .sort((x, y) => sortKey(x.date).localeCompare(sortKey(y.date)))
         .map((e) => ({
           date: short(e.date),
-          label: eventInfo[e.kind].label,
-          note: [e.note, e.place].filter(Boolean).join(" · "),
+          text: `${e.note || eventInfo[e.kind].label}${e.place ? ` (${e.place})` : ""}`,
         })),
     };
   });
@@ -159,7 +158,7 @@ export function buildReport(
   };
 
   const summary = [
-    `${plural(applications.length, "candidature envoyée", "candidatures envoyées")} (réponse à une offre : ${byKind("offer")}, spontanée : ${byKind("spontaneous")}, via une agence : ${byKind("agency")})`,
+    `${plural(applications.length, "candidature envoyée", "candidatures envoyées")} (réponse à une offre : ${byKind("offer")}, spontanée : ${byKind("spontaneous")}, agence d'intérim : ${byKind("agency")})`,
     `${plural(answered, "réponse reçue", "réponses reçues")} de l'employeur${met ? `, dont ${plural(met, "candidature avec test ou entretien", "candidatures avec test ou entretien")}` : ""}`,
     `Statut actuel : ${[...statusCounts.entries()]
       .sort(([a], [b]) => statuses.indexOf(a) - statuses.indexOf(b))
@@ -207,8 +206,4 @@ export function reportChecks(store: Store, from: string, to: string) {
       href: "/candidatures",
     });
   return checks;
-}
-
-export function reportFileName(from: string, to: string, ext: string) {
-  return `Releve_recherche_emploi_${from}_${to}.${ext}`;
 }

@@ -7,7 +7,15 @@ import type { ApplicationKind, Lang } from "~/lib/types";
 import { DateField } from "./date-field";
 import { Icon } from "./icons";
 import { Dialog, toast, toastError } from "./overlays";
-import { Button, Checkbox, Field, Input, Segmented, Textarea } from "./ui";
+import {
+  Button,
+  ChannelSelect,
+  Checkbox,
+  Field,
+  Input,
+  Segmented,
+  Textarea,
+} from "./ui";
 
 /** Four fields to start; the rest can wait. */
 export function NewApplicationDialog({
@@ -32,7 +40,7 @@ export function NewApplicationDialog({
   const [contact, setContact] = useState("");
   const [channel, setChannel] = useState("");
   const [lang, setLang] = useState<Lang>("fr");
-  const [offerText, setOfferText] = useState("");
+  const [description, setDescription] = useState("");
 
   const reset = () => {
     setCompany("");
@@ -46,7 +54,7 @@ export function NewApplicationDialog({
     setContact("");
     setChannel("");
     setLang("fr");
-    setOfferText("");
+    setDescription("");
   };
 
   const submit = () =>
@@ -61,7 +69,7 @@ export function NewApplicationDialog({
           contact,
           channel,
           lang,
-          offerText,
+          description,
           appliedOn: sent ? appliedOn : "",
         });
         onClose();
@@ -173,12 +181,7 @@ export function NewApplicationDialog({
                 />
               </Field>
               <Field label="Par">
-                <Input
-                  value={channel}
-                  list="channel-suggestions"
-                  placeholder="Site, Indeed, e-mail…"
-                  onChange={(e) => setChannel(e.target.value)}
-                />
+                <ChannelSelect value={channel} onChange={setChannel} />
               </Field>
             </div>
           )}
@@ -211,23 +214,18 @@ export function NewApplicationDialog({
             </div>
             {!sent && (
               <Field label="Canal prévu">
-                <Input
-                  value={channel}
-                  list="channel-suggestions"
-                  placeholder="Site, Indeed, e-mail…"
-                  onChange={(e) => setChannel(e.target.value)}
-                />
+                <ChannelSelect value={channel} onChange={setChannel} />
               </Field>
             )}
             <Field
-              label="Texte de l'offre"
-              hint="Collé ici, il reste disponible même si l'annonce disparaît."
+              label="Description"
+              hint="Le poste en une ou deux phrases : ce que l'on y fait."
             >
               <Textarea
-                value={offerText}
-                rows={4}
-                className="max-h-60"
-                onChange={(e) => setOfferText(e.target.value)}
+                value={description}
+                rows={2}
+                className="max-h-40"
+                onChange={(e) => setDescription(e.target.value)}
               />
             </Field>
           </div>

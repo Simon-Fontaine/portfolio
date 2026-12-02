@@ -198,7 +198,7 @@ export function LibrarySection({ files }: { files: FileRecord[] }) {
       </div>
       {files.length ? (
         <div className="rounded-lg border border-line bg-surface px-4 shadow-sm">
-          <FileList files={files} missingByLabel={{}} />
+          <FileList files={files} waitingByLabel={{}} />
         </div>
       ) : (
         <p className="rounded-lg border border-dashed border-line-strong px-4 py-5 text-center text-ink-3">

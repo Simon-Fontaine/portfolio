@@ -13,10 +13,10 @@ export default function ActivitiesPage() {
       sortKey(b.date).localeCompare(sortKey(a.date)) ||
       b.time.localeCompare(a.time),
   );
-  const missingByLabel: Record<string, number> = {};
+  const waitingByLabel: Record<string, number> = {};
   for (const f of store.files)
-    if (f.provenance === "missing")
-      missingByLabel[f.label] = (missingByLabel[f.label] ?? 0) + 1;
+    if (!f.sha && f.role !== "library")
+      waitingByLabel[f.label] = (waitingByLabel[f.label] ?? 0) + 1;
   return (
     <Page>
       <PageHeader
@@ -26,7 +26,7 @@ export default function ActivitiesPage() {
       <ActivitiesView
         activities={activities}
         files={store.files.filter((f) => f.activityId)}
-        missingByLabel={missingByLabel}
+        waitingByLabel={waitingByLabel}
         organisations={[
           ...new Set(
             store.activities.map((a) => a.organisation).filter(Boolean),

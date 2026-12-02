@@ -118,13 +118,13 @@ function NewActivity({
 function ActivityRow({
   activity,
   files,
-  missingByLabel,
+  waitingByLabel,
   open,
   onToggle,
 }: {
   activity: Activity;
   files: FileRecord[];
-  missingByLabel: Record<string, number>;
+  waitingByLabel: Record<string, number>;
   open: boolean;
   onToggle: () => void;
 }) {
@@ -259,7 +259,7 @@ function ActivityRow({
               />
             </div>
             {files.length ? (
-              <FileList files={files} missingByLabel={missingByLabel} />
+              <FileList files={files} waitingByLabel={waitingByLabel} />
             ) : (
               <p className="text-sm text-ink-3">
                 Convocation, attestation, e-mail : ajoutez-les ici.
@@ -296,12 +296,12 @@ function ActivityRow({
 export function ActivitiesView({
   activities,
   files,
-  missingByLabel,
+  waitingByLabel,
   organisations,
 }: {
   activities: Activity[];
   files: FileRecord[];
-  missingByLabel: Record<string, number>;
+  waitingByLabel: Record<string, number>;
   organisations: string[];
 }) {
   const [open, setOpen] = useState<string | null>(null);
@@ -350,7 +350,7 @@ export function ActivitiesView({
                   key={activity.id}
                   activity={activity}
                   files={files.filter((f) => f.activityId === activity.id)}
-                  missingByLabel={missingByLabel}
+                  waitingByLabel={waitingByLabel}
                   open={open === activity.id}
                   onToggle={() =>
                     setOpen(open === activity.id ? null : activity.id)
