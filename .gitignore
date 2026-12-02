@@ -1,0 +1,25 @@
+# Dependencies
+/node_modules
+
+# Next.js (the portfolio at the root, the hub in hub/)
+.next/
+/out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Local files
+.env*
+.vercel
+.claude/
+.DS_Store
+*.pem
+npm-debug.log*
+
+# Private data. The hub keeps it outside the repository (Documents/Carnet);
+# these lines only catch a copy that lands here by mistake.
+/private
+carnet*.json
+Carnet/
+sauvegardes/
+*Lettre_de_motivation*
+*Cover_Letter*
