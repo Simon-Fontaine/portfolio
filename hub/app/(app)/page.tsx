@@ -12,9 +12,14 @@ import {
   today,
 } from "~/lib/dates";
 import { attention, thisMonth } from "~/lib/insights";
+import { readProfile } from "~/lib/profile";
 import { readStore } from "~/lib/store";
 import { activityInfo, statusInfo } from "~/lib/vocab";
-import { DueActions, QuietActions } from "./today-actions";
+import {
+  DueActions,
+  NewApplicationButton,
+  QuietActions,
+} from "./today-actions";
 
 export const metadata = { title: "Aujourd'hui" };
 
@@ -90,6 +95,7 @@ function DayBadge({ date, time }: { date: string; time: string }) {
 
 export default function TodayPage() {
   const store = readStore();
+  const firstName = readProfile().name.split(" ")[0];
   const now = today();
   const { upcoming, due, quiet, toComplete, preparing } = attention(store, now);
   const month = thisMonth(store, now);
@@ -116,7 +122,7 @@ export default function TodayPage() {
           {dayName}
         </p>
         <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">
-          Bonjour Simon
+          Bonjour {firstName}
         </h1>
         <p className="mt-1 text-md text-ink-2">{summary}</p>
       </header>
@@ -233,8 +239,12 @@ export default function TodayPage() {
           </span>
           <p className="text-md font-medium">Tout est à jour</p>
           <p className="mt-1 text-base text-ink-2">
-            Une offre repérée ? Créez la candidature avec le bouton à gauche.
+            Une offre repérée ? Créez la candidature : le CV et la lettre
+            suivront.
           </p>
+          <div className="mt-4">
+            <NewApplicationButton />
+          </div>
         </div>
       )}
 

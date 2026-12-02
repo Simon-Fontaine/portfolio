@@ -5,8 +5,9 @@
  */
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { DateField } from "./date-field";
+import { Icon } from "./icons";
 import { toastError } from "./overlays";
-import { cn, Select } from "./ui";
+import { cn } from "./ui";
 
 export function InlineField({
   label,
@@ -118,18 +119,27 @@ export function InlineSelect<T extends string>({
   return (
     <div>
       <div className="mb-0.5 text-sm text-ink-3">{label}</div>
-      <Select
-        value={value}
-        onChange={(e) => {
-          Promise.resolve(onSave(e.target.value as T)).catch(toastError);
-        }}
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </Select>
+      {/* Looks like the other values until hovered, like InlineField. */}
+      <span className="group/select relative -mx-1.5 block">
+        <select
+          value={value}
+          onChange={(e) => {
+            Promise.resolve(onSave(e.target.value as T)).catch(toastError);
+          }}
+          className="h-7 w-full cursor-pointer appearance-none rounded-md border border-transparent bg-transparent pr-7 pl-1.5 text-ink transition-colors hover:bg-hover focus:border-accent focus:bg-surface focus:ring-2 focus:ring-accent-soft focus:outline-none"
+        >
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <Icon
+          name="chevronDown"
+          size={14}
+          className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-ink-3 opacity-0 transition-opacity group-hover/select:opacity-100"
+        />
+      </span>
     </div>
   );
 }

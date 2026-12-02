@@ -5,14 +5,8 @@
  */
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { addDays, today } from "./dates";
-import {
-  freezeDocument,
-  newCv,
-  newLetter,
-  publicCvHash,
-  writePublicCvs,
-} from "./docs";
+import { today } from "./dates";
+import { freezeDocument, newCv, newLetter, writePublicCvs } from "./docs";
 import { saveBlob } from "./files";
 import { readProfile } from "./profile";
 import {
@@ -485,9 +479,18 @@ export async function restoreDoc(doc: Doc) {
 export async function linkDoc(id: string, applicationId: string | null) {
   await mutate((store) => {
     const doc = findDoc(store, id);
-    if (doc.sentAt) throw new Error("Un document envoyé ne change plus.");
+    // A sent document stays where it was sent; one sent without a known
+    // application (imported) can still be attached, with its PDFs.
+    if (doc.sentAt && doc.applicationId)
+      throw new Error("Un document envoyé reste avec sa candidature.");
+    if (doc.sentAt && !applicationId)
+      throw new Error("Choisissez une candidature.");
     doc.applicationId = applicationId;
     doc.updatedAt = now();
+    if (doc.sentAt)
+      for (const file of store.files)
+        if (file.documentId === id && !file.applicationId)
+          file.applicationId = applicationId;
   });
   refresh();
 }
@@ -514,17 +517,6 @@ export async function makePublicCv(id: string) {
 export async function publishPublicCvs() {
   await writePublicCvs(await origin());
   refresh();
-}
-
-export async function publicCvIsCurrent() {
-  const store = readStore();
-  const doc = store.documents.find(
-    (d): d is CvDoc => d.kind === "cv" && d.isPublic,
-  );
-  return (
-    Boolean(doc) &&
-    store.settings.publicCvHash === publicCvHash(readProfile(), doc)
-  );
 }
 
 // ── Files ────────────────────────────────────────────────────────────────────
@@ -658,10 +650,6 @@ export async function updateSettings(patch: Partial<Settings>) {
     Object.assign(store.settings, patch);
   });
   refresh();
-}
-
-export async function remindIn(days: number) {
-  return addDays(today(), days);
 }
 
 /** Show the data folder in the file explorer. */

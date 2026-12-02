@@ -122,3 +122,17 @@ export function QuietActions({ id, status }: { id: string; status: Status }) {
     </div>
   );
 }
+
+export function NewApplicationButton() {
+  return (
+    <Button
+      variant="primary"
+      icon="plus"
+      onClick={() =>
+        window.dispatchEvent(new CustomEvent("carnet:new-application"))
+      }
+    >
+      Nouvelle candidature
+    </Button>
+  );
+}

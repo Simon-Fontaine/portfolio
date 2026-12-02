@@ -142,7 +142,7 @@ export function TimeField({
         }
       }}
       className={cn(
-        "h-8 w-full rounded-md border bg-surface px-2.5 text-ink shadow-sm transition-colors duration-150 hover:border-line-strong focus:outline-none focus:ring-2",
+        "h-8 min-w-0 rounded-md border bg-surface px-2.5 text-ink shadow-sm transition-colors duration-150 hover:border-line-strong focus:outline-none focus:ring-2",
         parsed === null
           ? "border-red focus:ring-red-soft"
           : "border-line focus:border-accent focus:ring-accent-soft",

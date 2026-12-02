@@ -699,6 +699,32 @@ export const cvEdit = {
   },
 };
 
+/** Every editable text of a resolved CV, by key (for the editor's toolbar). */
+export function fieldByKey(view: CvView, key: string): Field | undefined {
+  if (view.header.headline.key === key) return view.header.headline;
+  for (const section of view.sections) {
+    if (section.title.key === key) return section.title;
+    if (section.kind === "summary" && section.text.key === key)
+      return section.text;
+    if (section.kind === "skills")
+      for (const line of section.lines)
+        for (const f of [line.label, line.value]) if (f.key === key) return f;
+    if ("entries" in section)
+      for (const entry of section.entries) {
+        const fields = [
+          entry.title,
+          entry.note,
+          entry.subtitle,
+          entry.tech,
+          entry.summary,
+          ...entry.bullets.map((b) => b.text),
+        ];
+        for (const f of fields) if (f?.key === key) return f;
+      }
+  }
+  return undefined;
+}
+
 export function move<T>(list: T[], from: number, to: number): T[] {
   const copy = [...list];
   const [item] = copy.splice(from, 1);

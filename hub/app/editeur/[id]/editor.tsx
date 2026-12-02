@@ -33,7 +33,15 @@ import {
   renameDoc,
   restoreDoc,
 } from "~/lib/actions";
-import { bulletKey, cvEdit, type Field, isLocal, resolveCv } from "~/lib/cv";
+import {
+  bulletKey,
+  type CvView,
+  cvEdit,
+  type Field,
+  fieldByKey,
+  isLocal,
+  resolveCv,
+} from "~/lib/cv";
 import { compact, describe } from "~/lib/dates";
 import { newId } from "~/lib/ids";
 import { docLabels } from "~/lib/labels";
@@ -344,7 +352,9 @@ export function Editor({
   const toolbar = (() => {
     if (!focus || readOnly || doc.kind !== "cv" || !container.current)
       return null;
-    const { field, block } = focus;
+    const { block } = focus;
+    // The field as it is now (it may have been adapted since it got the focus).
+    const field = fieldByKey(view as CvView, focus.field.key) ?? focus.field;
     const bullet = /:b:(.+)$/.exec(field.key)?.[1];
     const showReset = field.adapted && !(bullet && isLocal(bullet));
     if (!showReset && !bullet) return null;

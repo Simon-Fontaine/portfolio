@@ -6,7 +6,12 @@
 import type { Profile } from "@/content/types";
 import { addDays, endOf, short, sortKey, startOf, today } from "./dates";
 import { needsOutcome } from "./insights";
-import type { ApplicationKind, Status, Store } from "./types";
+import {
+  type ApplicationKind,
+  type Status,
+  type Store,
+  statuses,
+} from "./types";
 import { activityInfo, eventInfo, kindInfo, statusInfo } from "./vocab";
 
 export interface ReportRow {
@@ -157,6 +162,7 @@ export function buildReport(
     `${plural(applications.length, "candidature envoyée", "candidatures envoyées")} (réponse à une offre : ${byKind("offer")}, spontanée : ${byKind("spontaneous")}, via une agence : ${byKind("agency")})`,
     `${plural(answered, "réponse reçue", "réponses reçues")} de l'employeur${met ? `, dont ${plural(met, "candidature avec test ou entretien", "candidatures avec test ou entretien")}` : ""}`,
     `Statut actuel : ${[...statusCounts.entries()]
+      .sort(([a], [b]) => statuses.indexOf(a) - statuses.indexOf(b))
       .map(([status, n]) => `${n} ${statusText[status][n > 1 ? 1 : 0]}`)
       .join(", ")}`,
     plural(activities.length, "autre démarche", "autres démarches"),

@@ -183,7 +183,7 @@ export function Spinner({ size = 15 }: { size?: number }) {
 // ── Form controls ────────────────────────────────────────────────────────────
 
 const control =
-  "w-full rounded-md border border-line bg-surface px-2.5 text-ink shadow-sm transition-colors duration-150 hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft disabled:bg-sunken disabled:text-ink-2";
+  "min-w-0 rounded-md border border-line bg-surface px-2.5 text-ink shadow-sm transition-colors duration-150 hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft disabled:bg-sunken disabled:text-ink-2";
 
 export function Input({
   className,
@@ -216,7 +216,10 @@ export function Select({
   return (
     <span className={cn("relative block", className)}>
       <select
-        className={cn(control, "h-8 cursor-pointer appearance-none pr-8")}
+        className={cn(
+          control,
+          "h-8 w-full cursor-pointer appearance-none pr-8",
+        )}
         {...props}
       >
         {children}

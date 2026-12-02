@@ -95,7 +95,9 @@ export async function GET(request: Request) {
   }
 
   try {
-    const footer = `<div style="width:100%;padding:0 12mm;display:flex;justify-content:space-between;font-family:Arial,sans-serif;font-size:7px;color:#666"><span>${report.name} · période du ${short(from)} au ${short(to)} · établi le ${short(report.madeOn)}</span><span>Page <span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`;
+    const html = (t: string) =>
+      t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const footer = `<div style="width:100%;padding:0 12mm;display:flex;justify-content:space-between;font-family:Arial,sans-serif;font-size:7px;color:#666"><span>${html(report.name)} · période du ${short(from)} au ${short(to)} · établi le ${short(report.madeOn)}</span><span>Page <span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`;
     const pdf = await printPdf(
       `${url.origin}/print/forem?from=${from}&to=${to}`,
       { lang: "fr", footer },

@@ -41,6 +41,12 @@ export default async function ApplicationPage({ params }: Props) {
       sentAt: d.sentAt,
       updatedAt: d.updatedAt,
       thumb: <DocThumb doc={d} profile={profile} phone={phone} width={72} />,
+      pdf: (() => {
+        const file = store.files.find(
+          (f) => f.documentId === d.id && f.applicationId === id && f.sha,
+        );
+        return file ? { id: file.id, name: file.name } : null;
+      })(),
     }));
 
   const files = store.files.filter((f) => f.applicationId === id);
@@ -88,7 +94,6 @@ export default async function ApplicationPage({ params }: Props) {
       library={[...library.values()]}
       cvTemplates={cvTemplates}
       letters={letters}
-      staleDays={store.settings.staleDays}
     />
   );
 }

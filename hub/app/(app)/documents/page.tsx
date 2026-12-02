@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Icon } from "~/components/icons";
 import { Page } from "~/components/shell";
 import { DocThumb } from "~/components/thumb";
-import { Badge, PageHeader } from "~/components/ui";
+import { Badge, Empty, PageHeader } from "~/components/ui";
 import { compact, relative, sortKey } from "~/lib/dates";
 import { publicCvState } from "~/lib/docs";
 import { readProfile } from "~/lib/profile";
@@ -76,6 +76,13 @@ export default function DocumentsPage() {
           <h2 className="text-md font-semibold">Modèles</h2>
           {publicCv && <PublicCvStatus upToDate={upToDate} />}
         </div>
+        {templates.length === 0 && (
+          <Empty icon="documents" title="Pas encore de modèle">
+            Créez un premier CV à partir de votre profil avec « Nouveau CV » :
+            il servira de point de départ pour chaque candidature, et peut
+            devenir le CV du portfolio.
+          </Empty>
+        )}
         <div className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-5">
           {templates.map((doc) => (
             <Link

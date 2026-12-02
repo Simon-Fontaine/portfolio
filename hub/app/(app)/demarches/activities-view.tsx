@@ -195,7 +195,11 @@ function ActivityRow({
             />
             <div>
               <div className="mb-0.5 text-sm text-ink-3">Heure</div>
-              <TimeField value={activity.time} onChange={save("time")} />
+              <TimeField
+                value={activity.time}
+                onChange={save("time")}
+                className="w-full"
+              />
             </div>
           </div>
           <InlineSelect

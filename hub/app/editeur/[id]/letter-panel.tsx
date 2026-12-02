@@ -19,6 +19,7 @@ import {
   Segmented,
 } from "~/components/ui";
 import { move } from "~/lib/cv";
+import { short } from "~/lib/dates";
 import { newId } from "~/lib/ids";
 import { letterFromApplication } from "~/lib/letter";
 import type { Application, LetterDoc } from "~/lib/types";
@@ -168,7 +169,7 @@ export function LetterPanel({
             </Field>
             <Field label="Date">
               {readOnly ? (
-                <Input value={doc.date} disabled />
+                <Input value={short(doc.date)} disabled />
               ) : (
                 <DateField
                   value={doc.date}
@@ -292,7 +293,7 @@ export function LetterPanel({
               autoFocus
               value={query}
               placeholder="Chercher : stage, Java, motivation…"
-              className="pl-8"
+              className="w-full pl-8"
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>

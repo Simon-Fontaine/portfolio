@@ -53,6 +53,8 @@ export interface DocCard {
   sentAt: string;
   updatedAt: string;
   thumb: ReactNode;
+  /** The frozen PDF, once sent. */
+  pdf: { id: string; name: string } | null;
 }
 
 export interface Attachment {
@@ -247,7 +249,10 @@ function DocumentsCard({
   const [pending, start] = useTransition();
   const hasCv = docs.some((d) => d.kind === "cv");
   const hasLetter = docs.some((d) => d.kind === "letter");
-  const sentFiles = files.filter((f) => f.role === "sent");
+  // PDFs of the documents above are shown on their card, not twice.
+  const sentFiles = files.filter(
+    (f) => f.role === "sent" && !docs.some((d) => d.id === f.documentId),
+  );
   const proofs = files.filter((f) => f.role === "evidence");
   const open = (create: () => Promise<string>) =>
     start(async () => {
@@ -277,36 +282,48 @@ function DocumentsCard({
       {docs.length > 0 && (
         <ul className="mb-4 flex flex-col gap-2">
           {docs.map((doc) => (
-            <li key={doc.id}>
-              <Link
-                href={`/editeur/${doc.id}`}
-                className="group flex items-center gap-4 rounded-lg border border-line p-2.5 pr-3 transition-colors hover:border-line-strong hover:bg-bg"
-              >
-                {doc.thumb}
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium">{doc.title}</div>
-                  <div className="mt-0.5 flex items-center gap-2 text-sm text-ink-2">
-                    {doc.sentAt ? (
-                      <>
-                        <Icon name="lock" size={13} className="text-ink-3" />
-                        Envoyé le {compact(doc.sentAt)}
-                      </>
-                    ) : (
-                      <>
-                        Brouillon · modifié{" "}
-                        {relative(doc.updatedAt.slice(0, 10))}
-                      </>
-                    )}
-                    <span className="text-ink-3">
-                      · {doc.lang.toUpperCase()}
-                    </span>
-                  </div>
+            <li
+              key={doc.id}
+              className="group relative flex items-center gap-4 rounded-lg border border-line p-2.5 pr-3 transition-colors hover:border-line-strong hover:bg-bg"
+            >
+              {doc.thumb}
+              <div className="min-w-0 flex-1">
+                <Link
+                  href={`/editeur/${doc.id}`}
+                  className="block truncate font-medium after:absolute after:inset-0 after:content-['']"
+                >
+                  {doc.title}
+                </Link>
+                <div className="mt-0.5 flex items-center gap-2 text-sm text-ink-2">
+                  {doc.sentAt ? (
+                    <>
+                      <Icon name="lock" size={13} className="text-ink-3" />
+                      Envoyé le {compact(doc.sentAt)}
+                    </>
+                  ) : (
+                    <>
+                      Brouillon · modifié {relative(doc.updatedAt.slice(0, 10))}
+                    </>
+                  )}
+                  <span className="text-ink-3">· {doc.lang.toUpperCase()}</span>
                 </div>
-                <span className="flex items-center gap-1 text-sm font-medium text-ink-2 group-hover:text-accent">
-                  {doc.sentAt ? "Voir" : "Ouvrir"}
-                  <Icon name="arrowRight" size={14} />
-                </span>
-              </Link>
+              </div>
+              {doc.pdf && (
+                <a
+                  href={`/api/files/${doc.pdf.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={`Le PDF envoyé : ${doc.pdf.name}`}
+                  className="relative z-10 flex h-7 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-sm font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
+                >
+                  <Icon name="eye" size={14} />
+                  PDF envoyé
+                </a>
+              )}
+              <span className="flex items-center gap-1 text-sm font-medium text-ink-2 group-hover:text-accent">
+                {doc.sentAt ? "Voir" : "Ouvrir"}
+                <Icon name="arrowRight" size={14} />
+              </span>
             </li>
           ))}
         </ul>
@@ -546,7 +563,6 @@ export function ApplicationView({
   library: Attachment[];
   cvTemplates: { id: string; title: string; lang: string; isPublic: boolean }[];
   letters: { id: string; title: string; lang: string }[];
-  staleDays: number;
 }) {
   const router = useRouter();
   const [sending, setSending] = useState(false);
