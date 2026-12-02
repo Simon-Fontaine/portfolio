@@ -7,11 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": [
-      "**",
-      "!**/*.md",
-      "!src/content/profile.json"
-    ]
+    "includes": ["**", "!**/*.md", "!src/content/profile.json"]
   },
   "formatter": {
     "enabled": true,
