@@ -39,7 +39,13 @@ import {
   updateApplication,
 } from "~/lib/actions";
 import { addDays, compact, describe, relative, today } from "~/lib/dates";
-import type { Application, FileRecord, Lang, NextStep } from "~/lib/types";
+import type {
+  Application,
+  FileRecord,
+  Lang,
+  NextStep,
+  Provenance,
+} from "~/lib/types";
 import { statuses } from "~/lib/types";
 import { kindInfo, statusInfo } from "~/lib/vocab";
 import { SendDialog } from "./send-dialog";
@@ -54,7 +60,7 @@ export interface DocCard {
   updatedAt: string;
   thumb: ReactNode;
   /** The frozen PDF, once sent. */
-  pdf: { id: string; name: string } | null;
+  pdf: { id: string; name: string; provenance: Provenance } | null;
 }
 
 export interface Attachment {
@@ -313,11 +319,17 @@ function DocumentsCard({
                   href={`/api/files/${doc.pdf.id}`}
                   target="_blank"
                   rel="noreferrer"
-                  title={`Le PDF envoyé : ${doc.pdf.name}`}
+                  title={
+                    doc.pdf.provenance === "reconstructed"
+                      ? `Recréé après coup : peut différer du fichier envoyé (${doc.pdf.name})`
+                      : `Le PDF envoyé : ${doc.pdf.name}`
+                  }
                   className="relative z-10 flex h-7 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-sm font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
                 >
                   <Icon name="eye" size={14} />
-                  PDF envoyé
+                  {doc.pdf.provenance === "reconstructed"
+                    ? "PDF reconstitué"
+                    : "PDF envoyé"}
                 </a>
               )}
               <span className="flex items-center gap-1 text-sm font-medium text-ink-2 group-hover:text-accent">

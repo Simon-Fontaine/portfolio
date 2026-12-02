@@ -45,7 +45,9 @@ export default async function ApplicationPage({ params }: Props) {
         const file = store.files.find(
           (f) => f.documentId === d.id && f.applicationId === id && f.sha,
         );
-        return file ? { id: file.id, name: file.name } : null;
+        return file
+          ? { id: file.id, name: file.name, provenance: file.provenance }
+          : null;
       })(),
     }));
 
