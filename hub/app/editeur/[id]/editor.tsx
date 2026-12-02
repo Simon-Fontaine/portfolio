@@ -358,39 +358,50 @@ export function Editor({
     const bullet = /:b:(.+)$/.exec(field.key)?.[1];
     const showReset = field.adapted && !(bullet && isLocal(bullet));
     if (!showReset && !bullet) return null;
+    // In the page's left margin, level with the text: it never hides a line.
     const box = container.current.getBoundingClientRect();
     const rect = focus.el.getBoundingClientRect();
-    const top = rect.top - box.top + container.current.scrollTop - 34;
-    const left = rect.left - box.left + container.current.scrollLeft;
+    const paper = focus.el.closest(".paper")?.getBoundingClientRect();
+    const top = rect.top - box.top + container.current.scrollTop - 2;
+    const left =
+      (paper?.left ?? rect.left) - box.left + container.current.scrollLeft + 6;
     const [kind, entryId] = block.split(":") as [SectionKind, string];
+    const tool =
+      "flex size-7 items-center justify-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink";
     return (
       // biome-ignore lint/a11y/noStaticElementInteractions: keeps the caret in the text while clicking the toolbar
       <div
-        className="absolute z-20 flex animate-pop items-center gap-0.5 rounded-lg border border-line bg-surface p-0.5 text-sm shadow-md"
+        className="absolute z-20 flex animate-pop flex-col gap-0.5 rounded-lg border border-line bg-surface p-0.5 shadow-md"
         style={{ top, left }}
         onMouseDown={(e) => e.preventDefault()}
       >
         {showReset && (
-          <>
-            <span className="px-2 text-ink-3">Adapté pour ce CV</span>
-            <button
-              type="button"
-              className="flex h-7 items-center gap-1 rounded-md px-2 font-medium hover:bg-hover"
-              onClick={() => {
-                updateCv((d) => cvEdit.resetText(d, field.key, lang));
-                (document.activeElement as HTMLElement | null)?.blur();
-                setFocus(null);
-              }}
-            >
-              <Icon name="reset" size={13} />
-              Texte du profil
-            </button>
-          </>
+          <button
+            type="button"
+            className={tool}
+            title="Texte adapté pour ce CV : reprendre celui du profil"
+            aria-label="Reprendre le texte du profil"
+            onClick={() => {
+              updateCv((d) => cvEdit.resetText(d, field.key, lang));
+              (document.activeElement as HTMLElement | null)?.blur();
+              setFocus(null);
+            }}
+          >
+            <Icon name="reset" size={14} />
+          </button>
         )}
         {bullet && (
           <button
             type="button"
-            className="flex h-7 items-center gap-1 rounded-md px-2 text-ink-2 hover:bg-hover hover:text-ink"
+            className={tool}
+            title={
+              isLocal(bullet)
+                ? "Supprimer ce point"
+                : "Retirer ce point de ce CV (il reste dans le profil)"
+            }
+            aria-label={
+              isLocal(bullet) ? "Supprimer ce point" : "Retirer de ce CV"
+            }
             onClick={() => {
               updateCv((d) =>
                 cvEdit.removeBullet(d, kind, entryId, bullet, profile),
@@ -398,8 +409,7 @@ export function Editor({
               setFocus(null);
             }}
           >
-            <Icon name="x" size={13} />
-            {isLocal(bullet) ? "Supprimer ce point" : "Retirer de ce CV"}
+            <Icon name="x" size={14} />
           </button>
         )}
       </div>
