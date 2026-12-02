@@ -67,9 +67,10 @@ A live A4 page in the middle of the window, and one calm panel on the left.
 
 - **On the page:** every text is edited in place. The browser spell-checks in
   the document's language. In a CV, changing a text adapts it *for this CV
-  only*: a small dot in the margin marks it, and one click restores the
-  profile's wording. In a letter, Enter starts a new paragraph and Backspace at
-  the start joins it to the previous one, as in any text editor.
+  only*: a dotted underline marks it, and a small button in the page margin
+  restores the profile's wording (another one removes a bullet from this CV).
+  Enter in a bullet adds a bullet; in a letter, Enter starts a new paragraph
+  and Backspace at the start joins it to the previous one.
 - **In the panel (CV):** the outline. Sections, entries and bullets are ticked
   to include them and dragged to reorder them. Entries the CV does not use are
   listed, unticked, under the others. "Ajouter un point" adds a bullet that
@@ -84,7 +85,10 @@ A live A4 page in the middle of the window, and one calm panel on the left.
   session, duplicate, start from any earlier document, switch FR/EN.
 - **PDF:** printed by the local Chrome (or Edge) from the very same page:
   Source Sans 3, selectable text without ligatures or hyphenation, clickable
-  links, A4, tagged PDF. The public CVs never contain the phone number.
+  links, A4, tagged PDF. The public CVs never contain the phone number. The
+  CV keeps the former typography (9.3 pt, 1.26 line height); its side margins
+  are 32 pt instead of 38 pt because Chrome breaks a few lines differently
+  from the former PDF engine, and the CVs must stay on one page.
 
 ## Data model
 
