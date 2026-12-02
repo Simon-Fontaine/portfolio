@@ -561,6 +561,19 @@ export async function uploadFile(form: FormData) {
           )
         : [target];
       for (const t of targets) Object.assign(t, patch);
+      // Uploaded once, offered at every future send.
+      if (!store.files.some((f) => f.role === "library" && f.sha === sha))
+        store.files.push({
+          ...target,
+          ...patch,
+          id: newId(),
+          applicationId: null,
+          activityId: null,
+          documentId: null,
+          role: "library",
+          note: "",
+          createdAt: now(),
+        });
       return targets.length;
     }
     store.files.push({
@@ -649,4 +662,30 @@ export async function updateSettings(patch: Partial<Settings>) {
 
 export async function remindIn(days: number) {
   return addDays(today(), days);
+}
+
+/** Show the data folder in the file explorer. */
+export async function openDataFolder() {
+  const { spawn } = await import("node:child_process");
+  const { dataDir } = await import("./paths");
+  const command =
+    process.platform === "win32"
+      ? "explorer"
+      : process.platform === "darwin"
+        ? "open"
+        : "xdg-open";
+  spawn(command, [dataDir], { detached: true, stdio: "ignore" }).unref();
+}
+
+/** Write today's backup now (and copy it to the second folder, if set). */
+export async function backupNow() {
+  const { dailyBackup, backupName } = await import("./backup");
+  const { existsSync, unlinkSync } = await import("node:fs");
+  const path = await import("node:path");
+  const { backupsDir } = await import("./paths");
+  const file = path.join(backupsDir, backupName());
+  if (existsSync(file)) unlinkSync(file);
+  dailyBackup();
+  refresh();
+  return backupName();
 }
