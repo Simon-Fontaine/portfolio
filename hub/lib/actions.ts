@@ -8,8 +8,9 @@ import { headers } from "next/headers";
 import { today } from "./dates";
 import { freezeDocument, newCv, newLetter, writePublicCvs } from "./docs";
 import { saveBlob } from "./files";
+import { letterFromApplication } from "./letter";
 import { attachmentFileName, extensionOf, stem } from "./names";
-import { readProfile } from "./profile";
+import { adoptInProfile, readProfile } from "./profile";
 import {
   findApplication,
   findDoc,
@@ -645,4 +646,70 @@ export async function backupNow() {
   dailyBackup();
   refresh();
   return backupName();
+}
+
+// ── Tailoring with an AI chat ────────────────────────────────────────────────
+
+/**
+ * Create the adapted version of a CV or a letter for an application, from
+ * the accepted changes (computed in the browser, see lib/ai.ts). The source
+ * stays as it is. Wordings ticked "Reprendre dans le profil" go into the
+ * profile too.
+ */
+export async function createAdaptedVersion(input: {
+  sourceId: string;
+  applicationId: string;
+  cv?: Pick<CvDoc, "sections" | "text" | "lang">;
+  letter?: Pick<
+    LetterDoc,
+    "subject" | "greeting" | "closing" | "paragraphs" | "lang"
+  >;
+  adopt: { key: string; lang: Lang; text: string }[];
+}) {
+  if (input.adopt.length) {
+    const errors = adoptInProfile(input.adopt);
+    if (errors.length)
+      throw new Error(`Le profil n'a pas été modifié : ${errors[0]}`);
+  }
+  const id = await mutate((store) => {
+    const source = findDoc(store, input.sourceId);
+    const application = findApplication(store, input.applicationId);
+    const siblings = store.documents.filter(
+      (d) => d.applicationId === application.id && d.kind === source.kind,
+    ).length;
+    const stamp = now();
+    const copy = structuredClone(source) as Doc;
+    copy.id = newId();
+    copy.applicationId = application.id;
+    copy.sentAt = "";
+    copy.frozenProfile = null;
+    copy.lastExport = null;
+    copy.createdAt = stamp;
+    copy.updatedAt = stamp;
+    copy.title = `${source.kind === "cv" ? "CV" : "Lettre"} – ${application.company}${siblings ? ` · v${siblings + 1}` : ""}`;
+    if (copy.kind === "cv" && input.cv) {
+      copy.isPublic = false;
+      copy.sections = input.cv.sections;
+      copy.lang = input.cv.lang;
+      copy.text = input.cv.text;
+      // A wording now in the profile needs no override any more.
+      for (const a of input.adopt) {
+        const own = { ...(copy.text[a.key] ?? {}) };
+        delete own[a.lang];
+        if (Object.keys(own).length) copy.text[a.key] = own;
+        else delete copy.text[a.key];
+      }
+    }
+    if (copy.kind === "letter" && input.letter) {
+      Object.assign(copy, input.letter);
+      if (source.applicationId !== application.id) {
+        const prefill = letterFromApplication(application, copy.lang);
+        copy.recipient = prefill.recipient;
+      }
+    }
+    store.documents.push(copy);
+    return copy.id;
+  });
+  refresh();
+  return id;
 }

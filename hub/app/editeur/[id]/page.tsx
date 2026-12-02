@@ -4,7 +4,10 @@ import { readProfile } from "~/lib/profile";
 import { readStore } from "~/lib/store";
 import { Editor, type ReusableParagraph } from "./editor";
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ adapte?: string }>;
+};
 
 export async function generateMetadata({ params }: Props) {
   const { id } = await params;
@@ -12,8 +15,9 @@ export async function generateMetadata({ params }: Props) {
   return { title: doc?.title ?? "Document" };
 }
 
-export default async function EditorPage({ params }: Props) {
+export default async function EditorPage({ params, searchParams }: Props) {
   const { id } = await params;
+  const { adapte } = await searchParams;
   const store = readStore();
   const doc = store.documents.find((d) => d.id === id);
   if (!doc) notFound();
@@ -43,13 +47,14 @@ export default async function EditorPage({ params }: Props) {
       phone={store.settings.phone}
       application={application}
       applications={store.applications
-        .filter(
-          (a) =>
-            a.status === "preparing" ||
-            a.id === doc.applicationId ||
-            !doc.sentAt,
-        )
-        .map((a) => ({ id: a.id, label: `${a.company} · ${a.position}` }))}
+        .filter((a) => !doc.sentAt || a.id === doc.applicationId)
+        .sort(
+          (a, b) =>
+            Number(b.status === "preparing") -
+              Number(a.status === "preparing") ||
+            b.updatedAt.localeCompare(a.updatedAt),
+        )}
+      justAdapted={adapte === "1"}
       paragraphs={paragraphs}
       publicCvUpToDate={
         doc.kind === "cv" && doc.isPublic

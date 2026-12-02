@@ -129,7 +129,7 @@ export function Dialog({
   description?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
-  width?: "sm" | "md" | "lg";
+  width?: "sm" | "md" | "lg" | "xl";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -154,6 +154,7 @@ export function Dialog({
         width === "sm" && "max-w-sm",
         width === "md" && "max-w-lg",
         width === "lg" && "max-w-2xl",
+        width === "xl" && "max-w-4xl",
       )}
     >
       {open && (

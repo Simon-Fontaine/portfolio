@@ -140,3 +140,53 @@ export function writeProfile(profile: Profile): string[] {
   if (errors.length === 0) writeJson(profileFile, clean);
   return errors;
 }
+
+/** Put adapted wordings back into the profile (headline, summary, bullets…). */
+export function adoptInProfile(
+  items: { key: string; lang: "fr" | "en"; text: string }[],
+) {
+  const profile = readProfile();
+  const set = (current: unknown, lang: "fr" | "en", text: string) => {
+    const fr =
+      typeof current === "string"
+        ? current
+        : ((current as { fr?: string })?.fr ?? "");
+    const en =
+      typeof current === "string"
+        ? current
+        : ((current as { en?: string })?.en ?? "");
+    return { fr: lang === "fr" ? text : fr, en: lang === "en" ? text : en };
+  };
+  for (const item of items) {
+    if (item.key === "headline")
+      profile.headline = set(profile.headline, item.lang, item.text);
+    else if (item.key === "summary")
+      profile.summary = set(profile.summary, item.lang, item.text);
+    else {
+      const [kind, id, field, bullet] = item.key.split(":");
+      const list =
+        kind === "experience"
+          ? profile.experience
+          : kind === "projects"
+            ? profile.projects
+            : kind === "education"
+              ? profile.education
+              : [];
+      const entry = (
+        list as {
+          id: string;
+          summary?: unknown;
+          highlights?: { id: string; text: unknown }[];
+        }[]
+      ).find((e) => e.id === id);
+      if (!entry) continue;
+      if (field === "summary")
+        entry.summary = set(entry.summary, item.lang, item.text);
+      if (field === "b") {
+        const h = entry.highlights?.find((x) => x.id === bullet);
+        if (h) h.text = set(h.text, item.lang, item.text);
+      }
+    }
+  }
+  return writeProfile(profile);
+}

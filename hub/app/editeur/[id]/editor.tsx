@@ -54,6 +54,7 @@ import type {
   LetterDoc,
   SectionKind,
 } from "~/lib/types";
+import { AiDialog } from "./ai-dialog";
 import { Canvas, type Fit } from "./canvas";
 import { CvOutline } from "./cv-outline";
 import { LetterPanel } from "./letter-panel";
@@ -111,14 +112,18 @@ export function Editor({
   applications,
   paragraphs,
   publicCvUpToDate,
+  justAdapted,
 }: {
   initial: Doc;
   profile: Profile;
   phone: string;
   application: Application | null;
-  applications: { id: string; label: string }[];
+  /** Applications this document can belong to (preparing ones first). */
+  applications: Application[];
   paragraphs: ReusableParagraph[];
   publicCvUpToDate: boolean;
+  /** Just created by "Adapter avec une IA": say whether it fits one page. */
+  justAdapted?: boolean;
 }) {
   const router = useRouter();
   const readOnly = Boolean(initial.sentAt);
@@ -133,6 +138,23 @@ export function Editor({
     el: HTMLElement;
   } | null>(null);
   const [fit, setFit] = useState<Fit>({ overflow: 0, blocks: [] });
+  const [adapting, setAdapting] = useState(false);
+  const announced = useRef(!justAdapted);
+  const onFit = (next: Fit) => {
+    setFit(next);
+    if (announced.current || document.fonts.status !== "loaded") return;
+    announced.current = true;
+    const cm = (Math.abs(next.overflow) / (96 / 25.4) / 10)
+      .toFixed(1)
+      .replace(".", ",");
+    toast(
+      next.overflow > 0.5
+        ? `Version adaptée créée : elle dépasse d'une page de ${cm} cm`
+        : "Version adaptée créée : elle tient sur une page",
+      next.overflow > 0.5 ? { tone: "error" } : {},
+    );
+    router.replace(`/editeur/${initial.id}`, { scroll: false });
+  };
   const [exporting, setExporting] = useState(false);
   const [linking, setLinking] = useState(false);
   const [dateAnchor, setDateAnchor] = useState<HTMLElement | null>(null);
@@ -575,6 +597,11 @@ export function Editor({
               </>
             )}
           </Popover>
+          {!readOnly && (
+            <Button icon="sparkles" onClick={() => setAdapting(true)}>
+              Adapter avec une IA
+            </Button>
+          )}
           <Button
             variant="primary"
             icon="download"
@@ -680,7 +707,7 @@ export function Editor({
 
         <Canvas
           version={version}
-          onFit={setFit}
+          onFit={onFit}
           containerRef={container}
           overlay={toolbar}
         >
@@ -709,11 +736,27 @@ export function Editor({
         />
       )}
 
+      <AiDialog
+        key={adapting ? "open" : "closed"}
+        open={adapting}
+        onClose={() => setAdapting(false)}
+        doc={doc}
+        profile={profile}
+        application={application}
+        applications={applications}
+        onCreated={(id) => {
+          save();
+          router.push(`/editeur/${id}?adapte=1`);
+        }}
+      />
       <LinkDialog
         open={linking}
         onClose={() => setLinking(false)}
         current={doc.applicationId}
-        applications={applications}
+        applications={applications.map((a) => ({
+          id: a.id,
+          label: `${a.company} · ${a.position}`,
+        }))}
         onLink={async (applicationId) => {
           await linkDoc(doc.id, applicationId);
           setLinking(false);
