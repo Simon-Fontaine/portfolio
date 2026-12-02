@@ -39,20 +39,24 @@ Seven entries in the sidebar. The editor takes the whole window.
 ## Core flows
 
 **Find an offer → apply.** "Nouvelle candidature" asks for four things
-(company, position, link, type). The application starts as *En préparation*.
+(company, position, link, type); "Plus de détails" adds the place, the
+contact, the channel and a one- or two-sentence description of the job (never
+the offer's text pasted in). The application starts as *En préparation*.
 Its page offers "Créer le CV" (copied from a template, so the template stays
 untouched) and "Écrire la lettre" (pre-filled: recipient, subject, greeting,
 date and place). Both open the editor, linked back to the application.
 
-**Send.** "Marquer comme envoyée" asks for the date and channel, ticks the CV,
-the letter and any reusable attachment (the internship evaluation), and
+**Send.** "Marquer comme envoyée" asks for the date and channel, ticks the
+newest CV, the newest letter and any reusable attachment (the internship
+evaluation), and
 proposes a follow-up reminder two weeks later. At that moment the documents are
 frozen: their PDFs are stored with the application (the exact file downloaded,
 when nothing changed since) and the documents become read-only. "Dupliquer"
 starts a new version.
 
 **Follow up.** The timeline has a composer ("Accusé de réception", "Entretien",
-"Refus"…). Logging an answer updates the status (an interview sets *En cours*,
+"Refus"…); each event is one short sentence ("Entretien RH en visio, 30 min").
+Logging an answer updates the status (an interview sets *En cours*,
 a refusal sets *Refusée*). *Aujourd'hui* lists what is due: upcoming
 interviews and appointments, next steps, applications without news for two
 weeks (with "J'ai relancé" and "Classer sans réponse"), activities whose
@@ -90,6 +94,46 @@ A live A4 page in the middle of the window, and one calm panel on the left.
   are 32 pt instead of 38 pt because Chrome breaks a few lines differently
   from the former PDF engine, and the CVs must stay on one page.
 
+## Tailoring with an AI chat
+
+"Adapter avec une IA" (editor top bar) works with any chat assistant, through
+the clipboard: no key, no connection.
+
+1. **Copy** one block: instructions in the document's language, the offer
+   (position, organisation, description) and the CV or the letter as JSON.
+   The rules: only select, reorder, shorten or rephrase what is there; never
+   invent; keep the ids; one page; answer with JSON only.
+2. **Paste the answer back** ("Importer la réponse de l'IA"). The reader is
+   forgiving (text around the JSON, code fences, typographic quotes, trailing
+   commas) and explains problems in French.
+3. **Review** the changes section by section, as a word-level before/after.
+   Accept all, or one by one. Anything not found in the profile, the document
+   or the offer (a figure, a tool, a name) is flagged and left unticked.
+4. **Create the adapted version**: a new CV or letter for that application,
+   checked against one page as soon as it opens. The source document and the
+   master profile do not change, except a wording ticked "Reprendre dans le
+   profil".
+
+The JSON format (version 1, CV and letter) is documented once, at the top of
+`hub/lib/ai.ts`.
+
+## File names
+
+Every file that leaves Carnet (download, PDF kept with an application,
+attachment, backup) has a clean name; the PDF's title is the same name.
+
+```
+Simon_Fontaine_CV_FR.pdf                       Simon_Fontaine_CV_EN.pdf
+Simon_Fontaine_Lettre_de_motivation_Acme.pdf   Simon_Fontaine_Cover_Letter_Acme.pdf
+Simon_Fontaine_Evaluation_de_stage.pdf
+Simon_Fontaine_Releve_Forem_2026-08-04_2026-12-02.pdf (and .xlsx)
+```
+
+The organisation is its short name: no accents, `_` for spaces, no legal form
+(SA, SRL, asbl, NV…), about 24 characters at most. Downloads send
+`Content-Disposition` with `filename*`. Inside `Documents/Carnet/fichiers/`,
+files are stored by their SHA-256; nobody sees those names.
+
 ## Data model
 
 All private data is one JSON file plus a folder of files, outside the
@@ -104,9 +148,14 @@ Documents/Carnet/
   archive/         the old hub's data, as imported
 ```
 
-- **Application**: company, position, place, contact, type (offer, spontaneous,
-  agency), channel, language, offer link, reference, offer text, status, date
+- **Application**: organisation (its real name), position (as in the offer;
+  "Candidature spontanée – développeur junior" when there is none), place,
+  contact, type (offer, spontaneous, temp agency), channel, language, offer
+  link, reference, description (one or two plain sentences), status, date
   sent, next step (date, note), private notes, events.
+- **Channel**: one of a fixed list: Site de l'entreprise, Portail carrières,
+  Indeed, LinkedIn, Guide Social, Le Forem, E-mail, Agence d'intérim, Sur
+  place, Autre.
 - **Event**: date, optional time and place, kind, one-line note.
 - **Activity**: date, kind, organisation, title, detail, outcome.
 - **CV**: language, sections (order, included entries and bullets, hidden
@@ -115,8 +164,9 @@ Documents/Carnet/
 - **Letter**: language, recipient, place, date, subject, greeting, paragraphs,
   closing, signature.
 - **File**: what it is ("CV", "Lettre de motivation", "Évaluation de stage"),
-  role (sent or evidence), provenance (*original*, *reconstitué*, *manquant*),
-  date, application or activity.
+  its clean name, role (sent, evidence, or reusable attachment), date,
+  application or activity. A file can be recorded before its PDF is added:
+  adding it once fills every record waiting for the same file.
 - **Dates** are forgiving: `2026-11-12`, `2026-11` (a month), `2026` (a year),
   with an optional "vers le" (`~`). The date field reads "12/11", "hier",
   "novembre", "vers le 3/10".
@@ -125,9 +175,12 @@ The profile stays in the repository (`src/content/profile.json`) because the
 portfolio is built from it. It holds nothing private: the phone number lives in
 the hub's settings.
 
-Backups: a zip with `carnet.json`, `profile.json` and the files. One per day,
-automatically; "Télécharger une sauvegarde" and "Restaurer" in Réglages; an
-optional second folder (OneDrive, USB drive) receives a copy.
+Backups: a zip with `carnet.json`, `profile.json` and the files under their
+clean names, sorted by application (`candidatures/2026-11-25 Acme/…`),
+activity (`demarches/…`) and reusable attachment (`pieces-jointes/`). One per
+day, automatically; "Télécharger une sauvegarde" and "Restaurer" in Réglages
+(files are recognised by their content); an optional second folder (OneDrive,
+USB drive) receives a copy.
 
 ## Visual direction
 

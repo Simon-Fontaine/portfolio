@@ -5,9 +5,10 @@ Two things live in this repository:
 - **The portfolio** (repository root): the public bilingual website, static,
   deployed on Vercel. Next.js 16, React 19, Tailwind CSS 4.
 - **Carnet** (`hub/`): my private job-search hub. Profile, CVs and cover
-  letters on a live A4 page, applications and their follow-up, other
-  job-search activities, and the report for the Forem (PDF and Excel). It runs
-  on this computer only and is never deployed.
+  letters on a live A4 page (adapted to an offer with any AI chat, through
+  the clipboard), applications and their follow-up, other job-search
+  activities, and the report for the Forem (PDF and Excel). It runs on this
+  computer only and is never deployed.
 
 They share one file: `src/content/profile.json`, the profile shown on the
 website and used by every CV. It holds public information only.
@@ -45,7 +46,9 @@ Set `CARNET_DATA_DIR` to use another folder.
 - **By hand:** Réglages → "Télécharger une sauvegarde".
 - **Restore:** Réglages → "Choisir une sauvegarde". The current state is saved
   first (`sauvegardes/avant-restauration-….zip`), so a restore can be undone.
-  A backup is a plain zip: unzipping it into `Documents/Carnet` also works.
+  A backup is a plain zip you can open: `carnet.json`, `profile.json`, and
+  every file under its clean name, sorted by application
+  (`candidatures/2026-11-25 Acme/Simon_Fontaine_CV_FR.pdf`).
 
 ## Publish the profile and the CVs
 
