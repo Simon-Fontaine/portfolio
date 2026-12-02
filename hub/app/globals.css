@@ -263,7 +263,7 @@
   .paper-cv {
     --pt: 28pt;
     --pb: 18pt;
-    --px: 38pt;
+    --px: 32pt;
     padding: var(--pt) var(--px) var(--pb);
     font-size: 9.3pt;
     line-height: 1.26;
@@ -390,6 +390,12 @@
     font-weight: 700;
   }
 
+  /* While editing, the sheet grows instead of hiding what overflows. */
+  .paper-editing {
+    height: auto;
+    min-height: 297mm;
+  }
+
   /* Editing on the page: outlines never change the layout. */
   .editable {
     border-radius: 2px;
@@ -430,7 +436,7 @@
    on a second page with proper margins. */
 @page cv {
   size: A4;
-  margin: 28pt 38pt 18pt;
+  margin: 28pt 32pt 18pt;
 }
 @page letter {
   size: A4;

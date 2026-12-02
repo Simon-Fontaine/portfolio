@@ -230,7 +230,10 @@ export function CvPaper({
   const mode: Mode = { edit, links };
   const labels = docLabels[view.lang];
   return (
-    <div className="paper paper-cv" lang={view.lang}>
+    <div
+      className={edit ? "paper paper-cv paper-editing" : "paper paper-cv"}
+      lang={view.lang}
+    >
       <div className="paper-body">
         <Header header={view.header} mode={mode} />
         {view.sections.map((section) => {
@@ -302,7 +305,12 @@ export function LetterPaper({
   const mode: Mode = { edit, links };
   const colon = docLabels[view.lang].colon;
   return (
-    <div className="paper paper-letter" lang={view.lang}>
+    <div
+      className={
+        edit ? "paper paper-letter paper-editing" : "paper paper-letter"
+      }
+      lang={view.lang}
+    >
       <div className="paper-body">
         <Header header={view.header} mode={mode} />
         <div className="letter-meta">

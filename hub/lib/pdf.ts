@@ -4,8 +4,11 @@
  * stays open for two minutes after the last PDF, so the next one is quick.
  */
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { type Browser, chromium } from "playwright-core";
 import type { Profile } from "@/content/types";
+import { repoDir } from "./paths";
 import type { Doc, Lang } from "./types";
 
 type Global = typeof globalThis & {
@@ -86,6 +89,18 @@ export function pageCount(pdf: Buffer) {
   return (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
 }
 
+/** The page's look: a change of styles or markup gives other PDFs. */
+function templateHash() {
+  const files = [
+    "hub/app/globals.css",
+    "hub/components/paper.tsx",
+    "hub/lib/cv.ts",
+  ];
+  const hash = createHash("sha256");
+  for (const file of files) hash.update(readFileSync(path.join(repoDir, file)));
+  return hash.digest("hex");
+}
+
 /** Identifies what a PDF would contain: same hash, same PDF. */
 export function contentHash(
   doc: Doc,
@@ -101,6 +116,14 @@ export function contentHash(
     ...content
   } = doc;
   return createHash("sha256")
-    .update(JSON.stringify({ content, profile, phone, lang }))
+    .update(
+      JSON.stringify({
+        content,
+        profile,
+        phone,
+        lang,
+        template: templateHash(),
+      }),
+    )
     .digest("hex");
 }

@@ -13,6 +13,7 @@ import {
 import path from "node:path";
 import { dailyBackup } from "./backup";
 import { today } from "./dates";
+import { newId } from "./ids";
 import { storeFile } from "./paths";
 import {
   type Activity,
@@ -25,9 +26,7 @@ import {
   type Store,
 } from "./types";
 
-export function newId() {
-  return crypto.randomUUID().replace(/-/g, "").slice(0, 10);
-}
+export { newId };
 
 export function now() {
   return new Date().toISOString();
