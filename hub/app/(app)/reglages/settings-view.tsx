@@ -176,7 +176,7 @@ export function SettingsView({
           <InlineField
             label="Copier aussi chaque sauvegarde dans ce dossier (OneDrive, clé USB…)"
             value={settings.backupMirror}
-            placeholder="C:\\Users\\…\\OneDrive\\Carnet"
+            placeholder="C:\Users\…\OneDrive\Carnet"
             onSave={(backupMirror) => save({ backupMirror })}
           />
         </div>
