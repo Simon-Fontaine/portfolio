@@ -1,7 +1,7 @@
 /** The site's address and its pages. Also read by the build configuration. */
 import { locales } from "./i18n.ts";
 
-export const siteOrigin = "https://www.simonfontaine.com";
+export const siteOrigin = "https://simonfontaine.com";
 
 const paths = ["", "/cv", "/privacy"];
 

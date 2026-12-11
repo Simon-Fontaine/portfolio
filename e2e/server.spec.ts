@@ -54,7 +54,7 @@ test("each page describes itself", async ({ page, request }) => {
   const head = page.locator("head");
   await expect(head.locator('link[rel="canonical"]')).toHaveAttribute(
     "href",
-    "https://www.simonfontaine.com/en",
+    "https://simonfontaine.com/en",
   );
   await expect(head.locator('link[rel="alternate"]')).toHaveCount(3);
   await expect(head.locator('meta[name="description"]')).toHaveCount(1);

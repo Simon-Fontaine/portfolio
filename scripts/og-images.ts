@@ -57,7 +57,7 @@ for (const locale of locales) {
   <h1>${escape(profile.name)}</h1>
   <p class="role">${escape(role.trim())}</p>
   <p class="role field">${escape(field.trim())}</p>
-  <p class="address">${new URL(siteOrigin).host.replace(/^www\./, "")}</p>`);
+  <p class="address">${new URL(siteOrigin).host}</p>`);
   await page.evaluate("document.fonts.ready");
   await page.screenshot({ path: fileURLToPath(new URL(`${locale}.png`, out)) });
   console.log(`Drew /og/${locale}.png`);

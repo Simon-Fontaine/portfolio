@@ -4,7 +4,7 @@
   "private": true,
   "description": "Simon Fontaine's bilingual portfolio and public CV (simonfontaine.com).",
   "license": "GPL-3.0-only",
-  "author": "Simon Fontaine (https://www.simonfontaine.com)",
+  "author": "Simon Fontaine (https://simonfontaine.com)",
   "type": "module",
   "scripts": {
     "dev": "vite dev",

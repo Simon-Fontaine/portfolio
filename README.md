@@ -1,6 +1,6 @@
 # Portfolio and public CV
 
-The source of [simonfontaine.com](https://www.simonfontaine.com): a bilingual
+The source of [simonfontaine.com](https://simonfontaine.com): a bilingual
 (French and English) portfolio with a CV that prints on one A4 page.
 
 TanStack Start with static prerendering, React 19, TypeScript, Tailwind CSS 4,
@@ -68,7 +68,7 @@ the CV PDFs match the content.
 Cloudflare's dashboard holds the rest:
 
 - **Domain:** under Workers & Pages → portfolio → Settings → Domains & Routes,
-  add `www.simonfontaine.com`, and redirect the bare domain to it with a
+  add `simonfontaine.com`, and redirect `www.simonfontaine.com` to it with a
   redirect rule.
 - **Leave the HTML alone:** keep Email Address Obfuscation and Rocket Loader
   off. Either would rewrite the pages and break their `mailto:` links or
