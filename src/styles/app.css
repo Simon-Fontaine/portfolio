@@ -1,0 +1,197 @@
+@import "tailwindcss";
+@import "./print.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* The interface fonts are preloaded and never replace a fallback already on
+   screen, so no line moves (CLS 0). The CV sheet's are never swapped for a
+   fallback: it would print with other line breaks. */
+@font-face {
+  font-family: "Figtree Variable";
+  font-style: normal;
+  font-weight: 300 900;
+  font-display: optional;
+  src: url("@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Bricolage Grotesque Variable";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: optional;
+  src: url("@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Source Sans 3";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Source Sans 3";
+  font-style: italic;
+  font-weight: 400;
+  font-display: block;
+  src: url("@fontsource/source-sans-3/files/source-sans-3-latin-400-italic.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Source Sans 3";
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url("@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff2")
+    format("woff2");
+}
+
+/* Warm paper, ink, and one accent, which means "you can act on this".
+   Every text colour is AA on its background, in both themes. */
+@theme {
+  --color-*: initial;
+  --color-bg: oklch(0.982 0.005 85);
+  --color-fill: oklch(0.958 0.008 85);
+  --color-hover: oklch(0.935 0.01 85);
+  --color-line: oklch(0.895 0.01 85);
+  --color-ink: oklch(0.235 0.012 60);
+  --color-ink-2: oklch(0.45 0.013 60);
+  --color-accent: oklch(0.535 0.16 39);
+  --color-accent-hover: oklch(0.48 0.155 39);
+  --color-accent-ink: oklch(0.99 0.005 85);
+  --color-accent-soft: oklch(0.955 0.03 45);
+  --color-green: oklch(0.5 0.12 155);
+  --color-plate: oklch(1 0 0);
+
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    "Bricolage Grotesque Variable", "Figtree Variable", system-ui, sans-serif;
+  --text-meta: 0.9375rem;
+  --text-meta--line-height: 1.5;
+  --shadow-paper:
+    0 1px 2px rgb(40 28 12 / 0.08), 0 10px 30px -8px rgb(40 28 12 / 0.18);
+}
+
+@layer base {
+  .dark {
+    --color-bg: oklch(0.19 0.006 60);
+    --color-fill: oklch(0.228 0.007 60);
+    --color-hover: oklch(0.27 0.008 60);
+    --color-line: oklch(0.305 0.008 60);
+    --color-ink: oklch(0.93 0.008 85);
+    --color-ink-2: oklch(0.75 0.01 75);
+    --color-accent: oklch(0.75 0.13 50);
+    --color-accent-hover: oklch(0.81 0.12 54);
+    --color-accent-ink: oklch(0.2 0.02 50);
+    --color-accent-soft: oklch(0.3 0.05 45);
+    --color-green: oklch(0.77 0.11 155);
+    color-scheme: dark;
+  }
+
+  html {
+    background: var(--color-bg);
+    color: var(--color-ink);
+    color-scheme: light;
+    -webkit-tap-highlight-color: transparent;
+
+    &.dark {
+      color-scheme: dark;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      scroll-behavior: smooth;
+    }
+  }
+
+  /* Neither a section jumped to nor a focused control hides under the top
+     bar. (`scroll-padding` would also scroll the page when the bar itself
+     takes focus.) */
+  section[id] {
+    scroll-margin-top: 4rem;
+  }
+
+  main :focus-visible {
+    scroll-margin-top: 5rem;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background: color-mix(in oklch, var(--color-accent) 25%, transparent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+
+  /* Sections take focus from the skip link without a ring around them. */
+  [tabindex="-1"]:focus {
+    outline: none;
+  }
+}
+
+/* The CV sheet while its fonts load (routes/$locale/cv.tsx): a blank page. */
+@media screen {
+  .cv-frame {
+    background: #fff;
+  }
+
+  .sheet-loading .paper {
+    visibility: hidden;
+  }
+}
+
+/* Anything pressed gives a little. */
+@utility press {
+  transition:
+    scale 120ms ease,
+    color 120ms ease,
+    background-color 120ms ease;
+
+  &:active {
+    scale: 0.97;
+  }
+}
+
+/* Pages cross-fade (router.tsx). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+    transition: none !important;
+  }
+}

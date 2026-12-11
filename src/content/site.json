@@ -1,0 +1,93 @@
+{
+  "pitch": {
+    "fr": "Je développe des applications web full-stack en TypeScript, de la base de données au déploiement. Diplômé de l'EPHEC en juin 2026, j'ai grandi entre Ottawa et la Belgique et je cherche un premier poste.",
+    "en": "I build full-stack web apps in TypeScript, from the database to the deployment. EPHEC graduate of June 2026, raised between Ottawa and Belgium, looking for my first role."
+  },
+  "availability": {
+    "fr": "Disponible immédiatement",
+    "en": "Available immediately"
+  },
+  "projects": {
+    "carnet": {
+      "tier": "feature",
+      "image": {
+        "src": {
+          "fr": "/images/projects/carnet-today-fr.webp",
+          "en": "/images/projects/carnet-today-en.webp"
+        },
+        "alt": {
+          "fr": "La page Aujourd'hui de Carnet : les relances à faire, les rendez-vous et les candidatures en préparation (données fictives)",
+          "en": "Carnet's Today page: follow-ups to send, upcoming appointments and applications in preparation (fictional data)"
+        },
+        "width": 2160,
+        "height": 1350
+      }
+    },
+    "scrimflow": {
+      "tier": "feature",
+      "image": {
+        "src": "/images/projects/scrimflow-scrim.webp",
+        "alt": {
+          "fr": "La page d'un match d'entraînement dans Scrimflow : historique de négociation et double confirmation (données de démonstration)",
+          "en": "A scrim's page in Scrimflow: negotiation history and confirmation by both teams (demo data)"
+        },
+        "width": 1440,
+        "height": 810
+      }
+    },
+    "enterprise-network": { "tier": "card" },
+    "fisheye": { "tier": "card" },
+    "bookworm": {
+      "tier": "list",
+      "image": {
+        "src": "/images/projects/book-worm.png",
+        "alt": {
+          "fr": "Logo de Bookworm",
+          "en": "Bookworm logo"
+        },
+        "width": 130,
+        "height": 256
+      }
+    },
+    "surviecraft": {
+      "tier": "list",
+      "image": {
+        "src": "/images/projects/surviecraft.png",
+        "alt": {
+          "fr": "Logo du bot Discord SurvieCraft",
+          "en": "SurvieCraft Discord bot logo"
+        },
+        "width": 256,
+        "height": 256
+      }
+    }
+  },
+  "education": ["ephec", "seneca"],
+  "cv": {
+    "sections": [
+      { "id": "experience" },
+      {
+        "id": "projects",
+        "entries": [
+          {
+            "id": "carnet",
+            "bullets": ["local-first", "editor", "assistant"]
+          },
+          { "id": "scrimflow", "bullets": ["data-api", "auth", "gemini"] },
+          {
+            "id": "enterprise-network",
+            "bullets": ["docker-deploy", "db-backups"]
+          }
+        ]
+      },
+      { "id": "education", "entries": [{ "id": "ephec" }, { "id": "seneca" }] },
+      { "id": "skills" }
+    ],
+    "text": {
+      "skills:development:items": {
+        "fr": "TypeScript, JavaScript, React, Next.js, Vue.js, Tailwind CSS, Node.js, Hono, Express, Zod, WebSockets, API REST, Python",
+        "en": "TypeScript, JavaScript, React, Next.js, Vue.js, Tailwind CSS, Node.js, Hono, Express, Zod, WebSockets, REST APIs, Python"
+      }
+    }
+  }
+}

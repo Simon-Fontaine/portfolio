@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 80,
+  "sortImports": {},
+  "sortTailwindcss": {
+    "stylesheet": "./src/styles/app.css",
+    "functions": ["cn"]
+  },
+  "ignorePatterns": [".cloudflare", "src/routeTree.gen.ts", "LICENSE"]
+}

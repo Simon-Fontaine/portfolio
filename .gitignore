@@ -1,0 +1,9 @@
+node_modules/
+.claude/
+.cloudflare/
+.tanstack/
+test-results/
+playwright-report/
+*.log
+.env*
+.dev.vars*
