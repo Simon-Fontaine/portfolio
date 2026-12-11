@@ -11,6 +11,10 @@ const worker = defineWorker({
   entrypoint,
   compatibilityDate: "2026-12-01",
   compatibilityFlags: ["nodejs_compat"],
+  // The site has one address: no workers.dev copy, nor preview ones.
+  domains: ["simonfontaine.com"],
+  workersDev: false,
+  previewUrls: false,
 });
 
 export default defineConfig({ worker });

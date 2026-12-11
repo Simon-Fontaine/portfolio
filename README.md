@@ -67,9 +67,9 @@ the CV PDFs match the content.
 
 Cloudflare's dashboard holds the rest:
 
-- **Domain:** under Workers & Pages → portfolio → Settings → Domains & Routes,
-  add `simonfontaine.com`, and redirect `www.simonfontaine.com` to it with a
-  redirect rule.
+- **`www`:** redirect `www.simonfontaine.com` to the bare domain with a
+  redirect rule. The domain itself is attached by `cloudflare.config.ts`,
+  which also turns the `workers.dev` and preview addresses off.
 - **Leave the HTML alone:** keep Email Address Obfuscation and Rocket Loader
   off. Either would rewrite the pages and break their `mailto:` links or
   scripts.
