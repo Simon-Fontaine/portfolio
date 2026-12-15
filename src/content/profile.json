@@ -2,7 +2,7 @@
   "$schema": "https://carnet.work/profile.schema.json",
   "format": "carnet-profile",
   "version": 1,
-  "updated": "2026-12-15T10:24:20.002Z",
+  "updated": "2026-12-15T11:19:00.000Z",
   "name": "Simon Fontaine",
   "headline": {
     "fr": "Développeur logiciel junior | Web full-stack, données et systèmes",
@@ -97,6 +97,13 @@
               "text": {
                 "fr": "Hot reload (HMR) en local sur un package partagé entre repos (Docker et Vite), sans plus devoir le republier à chaque modification.",
                 "en": "Set up local hot reload (HMR) for a shared cross-repo package (Docker and Vite), removing the need to republish it after every change."
+              }
+            },
+            {
+              "id": "teamwork",
+              "text": {
+                "fr": "Participation à la vie d'équipe Agile (stand-ups, sprint planning, rétros), création et suivi de tickets, code reviews et correction de bugs.",
+                "en": "Day-to-day Agile team work (stand-ups, sprint planning, retros), creating and tracking tickets, code reviews and bug fixes."
               }
             }
           ]
@@ -587,12 +594,12 @@
           },
           "items": [
             {
-              "fr": "Français - Langue maternelle",
-              "en": "French - Native"
+              "fr": "Français – Langue maternelle",
+              "en": "French – Native"
             },
             {
-              "fr": "Anglais - C1 (eLAO, Forem, août 2026)",
-              "en": "English - C1 (eLAO, Forem, August 2026)"
+              "fr": "Anglais – C1 (eLAO, Forem, août 2026)",
+              "en": "English – C1 (eLAO, Forem, August 2026)"
             }
           ]
         }
