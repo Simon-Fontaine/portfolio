@@ -1,7 +1,7 @@
 {
   "pitch": {
     "fr": "Je développe des applications web full-stack en TypeScript, de la base de données au déploiement. Diplômé de l'EPHEC en juin 2026, j'ai grandi entre Ottawa et la Belgique et je cherche un premier poste.",
-    "en": "I build full-stack web apps in TypeScript, from the database to the deployment. EPHEC graduate of June 2026, raised between Ottawa and Belgium, looking for my first role."
+    "en": "I build full-stack web apps in TypeScript, from the database to deployment. EPHEC graduate of June 2026, raised between Ottawa and Belgium, looking for my first role."
   },
   "availability": {
     "fr": "Disponible immédiatement",
@@ -35,8 +35,12 @@
         "height": 810
       }
     },
-    "enterprise-network": { "tier": "card" },
-    "fisheye": { "tier": "card" },
+    "enterprise-network": {
+      "tier": "card"
+    },
+    "fisheye": {
+      "tier": "card"
+    },
     "bookworm": {
       "tier": "list",
       "image": {
@@ -65,7 +69,9 @@
   "education": ["ephec", "seneca"],
   "cv": {
     "sections": [
-      { "id": "experience" },
+      {
+        "id": "experience"
+      },
       {
         "id": "projects",
         "entries": [
@@ -73,21 +79,31 @@
             "id": "carnet",
             "bullets": ["local-first", "editor", "assistant"]
           },
-          { "id": "scrimflow", "bullets": ["data-api", "auth", "gemini"] },
+          {
+            "id": "scrimflow",
+            "bullets": ["data-api", "auth", "gemini"]
+          },
           {
             "id": "enterprise-network",
             "bullets": ["docker-deploy", "db-backups"]
           }
         ]
       },
-      { "id": "education", "entries": [{ "id": "ephec" }, { "id": "seneca" }] },
-      { "id": "skills" }
-    ],
-    "text": {
-      "skills:development:items": {
-        "fr": "TypeScript, JavaScript, React, Next.js, Vue.js, Tailwind CSS, Node.js, Hono, Express, Zod, WebSockets, API REST, Python",
-        "en": "TypeScript, JavaScript, React, Next.js, Vue.js, Tailwind CSS, Node.js, Hono, Express, Zod, WebSockets, REST APIs, Python"
+      {
+        "id": "education",
+        "entries": [
+          {
+            "id": "ephec"
+          },
+          {
+            "id": "seneca"
+          }
+        ]
+      },
+      {
+        "id": "skills"
       }
-    }
+    ],
+    "text": {}
   }
 }

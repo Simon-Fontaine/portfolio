@@ -2,15 +2,15 @@
   "$schema": "https://carnet.work/profile.schema.json",
   "format": "carnet-profile",
   "version": 1,
-  "updated": "2026-12-11T17:17:35.093Z",
+  "updated": "2026-12-15T10:24:20.002Z",
   "name": "Simon Fontaine",
   "headline": {
-    "fr": "Développeur logiciel junior | Web, données et systèmes",
+    "fr": "Développeur logiciel junior | Web full-stack, données et systèmes",
     "en": "Junior Software Developer | Full-Stack Web, Data and Systems"
   },
   "summary": {
-    "fr": "Diplômé de l'EPHEC en juin 2026, je cherche un premier poste en développement logiciel. J'ai surtout conçu des applications web full-stack en TypeScript, avec un fort intérêt pour la fiabilité, les données, les systèmes et le déploiement.",
-    "en": "Graduated from EPHEC in June 2026, looking for my first role in software development. I mainly build full-stack web applications in TypeScript, with a strong interest in reliability, data, systems and deployment."
+    "fr": "Diplômé de l'EPHEC en juin 2026, je cherche un premier poste en développement logiciel. Je développe des applications web full-stack en TypeScript, de la base de données aux tests et au déploiement.",
+    "en": "Graduated from EPHEC in June 2026 and looking for my first role in software development. I build full-stack web apps in TypeScript, from the database to testing and deployment."
   },
   "contact": {
     "email": "simon.fontaine@live.com",
@@ -65,38 +65,38 @@
             }
           },
           "summary": {
-            "fr": "Développement de Customize, une plateforme web de planification chirurgicale préopératoire (multi-dépôts avec Catalyst et modular-planning), dans une équipe de 8 personnes travaillant en anglais.",
-            "en": "Developed Customize, a preoperative surgical planning web platform (multi-repo setup with Catalyst and modular-planning), in an 8-person English-speaking team."
+            "fr": "Développement sur Customize, plateforme web de planification chirurgicale, dans une équipe de 8 personnes en anglais.",
+            "en": "Worked on Customize, a surgical planning web platform, in an 8-person team working in English."
           },
           "tags": [
             "TypeScript",
             "Vue.js",
+            "Vite",
             "Vitest",
             "Playwright",
             "GitLab CI",
-            "Docker",
-            "Vite"
+            "Docker"
           ],
           "highlights": [
             {
               "id": "tests",
               "text": {
-                "fr": "Mise en place de zéro des tests unitaires TypeScript (Vitest) et des tests navigateur (Playwright) sur Customize et Catalyst, intégrés aux pipelines GitLab CI/CD à chaque merge request.",
-                "en": "Built the TypeScript unit-testing setup from scratch with Vitest and Playwright browser mode across Customize and Catalyst, integrated into GitLab CI/CD pipelines on every merge request."
+                "fr": "Mise en place de zéro des tests unitaires et navigateur (Vitest Browser Mode avec Playwright) sur deux repos, lancés dans GitLab CI à chaque merge request.",
+                "en": "Built the unit and browser test setup from scratch (Vitest Browser Mode with Playwright) across two repos, running in GitLab CI on every merge request."
               }
             },
             {
               "id": "viewers",
               "text": {
-                "fr": "Refonte des visualiseurs 2D (coupes) et 3D (os et implants) via un système déclaratif de capacités : commandes et infobulles dynamiques, réinitialisation unifiée, molette, zoom, déplacement et contraste en 2D.",
-                "en": "Refactored the 2D (scan slices) and 3D (bone and implant models) viewers around a declarative capability system with dynamic controls and tooltips, unified reset, and 2D wheel slice navigation, zoom, pan and contrast."
+                "fr": "Refonte des visualiseurs 2D (coupes) et 3D (os et implants) : commandes et tooltips adaptés aux outils actifs, reset unifié et navigation 2D (molette, zoom, pan, contraste).",
+                "en": "Rebuilt the 2D (scan slices) and 3D (bone and implant) viewers so controls and tooltips adapt to active tools, with unified reset and 2D navigation (wheel slicing, zoom, pan, contrast)."
               }
             },
             {
               "id": "devenv",
               "text": {
-                "fr": "Suppression de la boucle publication/réinstallation sur le paquet partagé modular-planning via des volumes Docker et la résolution Vite sur les sources locales, offrant le rechargement à chaud (HMR) entre dépôts.",
-                "en": "Eliminated the publish-and-reinstall loop on the shared modular-planning package by mounting it via Docker volumes and pointing Vite to local source for live HMR across repos."
+                "fr": "Hot reload (HMR) en local sur un package partagé entre repos (Docker et Vite), sans plus devoir le republier à chaque modification.",
+                "en": "Set up local hot reload (HMR) for a shared cross-repo package (Docker and Vite), removing the need to republish it after every change."
               }
             }
           ]
@@ -137,8 +137,8 @@
           "id": "carnet",
           "title": "Carnet",
           "note": {
-            "fr": "Projet personnel (v2.0.0, AGPL-3.0)",
-            "en": "Personal project (v2.0.0, AGPL-3.0)"
+            "fr": "Projet personnel",
+            "en": "Personal project"
           },
           "url": "https://carnet.work",
           "repository": "https://github.com/Simon-Fontaine/carnet",
@@ -146,15 +146,14 @@
             "start": "2026"
           },
           "summary": {
-            "fr": "Application web libre et locale pour sa recherche d'emploi, sans compte ni serveur : suivi, éditeur A4, assistant IA et relevé.",
-            "en": "Open-source, local-first job-search web app with no account or server: tracking, multi-page A4 editor, AI assistant and report."
+            "fr": "Application web open-source et hors ligne pour organiser sa recherche d'emploi dans le navigateur, sans compte ni serveur.",
+            "en": "Open-source, offline-first web app to organise a job search right in the browser, with no account or server."
           },
           "tags": [
             "TypeScript",
             "React",
             "Vite",
             "IndexedDB",
-            "Zod",
             "PWA",
             "Playwright"
           ],
@@ -162,22 +161,22 @@
             {
               "id": "local-first",
               "text": {
-                "fr": "100 % navigateur et hors ligne : stockage IndexedDB, sauvegardes ZIP, sync dossier (File System Access) et Service Worker dédié.",
-                "en": "100% browser-based and offline: IndexedDB storage, ZIP backups, folder sync (File System Access) and custom Service Worker."
+                "fr": "Tout reste dans le navigateur et tourne hors ligne (IndexedDB, Service Worker), avec backup ZIP ou sync sur un dossier local.",
+                "en": "Everything stays in the browser and works offline (IndexedDB, Service Worker), with ZIP backups or automatic sync to a local folder."
               }
             },
             {
               "id": "editor",
               "text": {
-                "fr": "Éditeur A4 multi-pages en direct : édition sur la feuille, glisser-déposer, pagination automatique et PDF fidèle sans serveur.",
-                "en": "Live multi-page A4 editor: direct editing on the sheet, drag and drop, automatic pagination and faithful PDFs with no backend."
+                "fr": "Éditeur de CV et de lettres directement sur la page A4 : drag-and-drop, pagination automatique et export PDF fidèle.",
+                "en": "CV and cover-letter editor directly on the A4 page: drag and drop, automatic multi-page pagination and faithful PDF export."
               }
             },
             {
               "id": "assistant",
               "text": {
-                "fr": "Assistant IA navigateur (OpenRouter OAuth PKCE, Anthropic, OpenAI, Gemini ou copier-coller) : modifications validées une à une.",
-                "en": "Browser-direct AI assistant (OpenRouter OAuth PKCE, Anthropic, OpenAI, Gemini or copy and paste): edits accepted one by one."
+                "fr": "Assistant IA connecté depuis le navigateur (OpenRouter, Anthropic, OpenAI, Gemini ou copier-coller), où chaque changement se valide un par un.",
+                "en": "Browser-direct AI assistant (OpenRouter, Anthropic, OpenAI, Gemini or copy and paste), where every suggested edit is reviewed one by one."
               }
             }
           ]
@@ -195,48 +194,45 @@
             "start": "2026"
           },
           "summary": {
-            "fr": "Plateforme web full-stack pour équipes d'Overwatch 2 : recrutement, matchs d'entraînement, extraction OCR et classement.",
-            "en": "Full-stack web platform for Overwatch 2 teams: recruitment, practice match scheduling, automated stats OCR and rankings."
+            "fr": "Plateforme web où les équipes d'Overwatch 2 recrutent, organisent leurs matchs d'entraînement et suivent leur classement Elo.",
+            "en": "Web platform where Overwatch 2 teams recruit players, schedule practice matches and track their Elo ranking."
           },
           "tags": [
             "TypeScript",
             "React",
             "Next.js",
             "Hono",
-            "Bun",
             "PostgreSQL",
-            "Drizzle",
             "Redis",
-            "Docker Compose",
-            "Caddy"
+            "Docker Compose"
           ],
           "highlights": [
             {
               "id": "data-api",
               "text": {
-                "fr": "Monorepo Next.js, Hono, Bun, PostgreSQL et Drizzle avec messagerie et notifications WebSockets, tests unitaires et E2E Playwright.",
-                "en": "Full-stack monorepo (Next.js, Hono, Bun, PostgreSQL, Drizzle) with real-time WebSocket messaging, unit tests and Playwright E2E."
+                "fr": "API Hono, base PostgreSQL et front-end Next.js conçus de bout en bout, avec chat et notifications temps réel (WebSockets).",
+                "en": "Built the PostgreSQL database, Hono API and Next.js web app, with real-time WebSocket chat and notifications."
               }
             },
             {
               "id": "auth",
               "text": {
-                "fr": "Authentification conçue de zéro : Argon2, vérification d'e-mail, 2FA (TOTP, passkeys WebAuthn), sessions et rate limiting.",
-                "en": "Custom authentication from scratch: Argon2 hashing, email verification, 2FA (TOTP, WebAuthn passkeys), sessions and rate limiting."
+                "fr": "Authentification codée de zéro : Argon2, vérification d'e-mail, 2FA (TOTP et passkeys), gestion des sessions et rate limiting.",
+                "en": "Authentication built from scratch: Argon2 hashing, email verification, 2FA (TOTP and passkeys), session management and rate limiting."
               }
             },
             {
               "id": "gemini",
               "text": {
-                "fr": "Worker OCR asynchrone (API Gemini, stockage S3, limiteur de débit) extrayant les scores, validés et corrigés par les équipes.",
-                "en": "Background OCR worker (Gemini API, S3 storage, custom rate limiter) extracting match stats, reviewed and confirmed by teams."
+                "fr": "Worker asynchrone qui extrait les scores depuis des screenshots de fin de match (API Gemini), avec relecture et correction par les équipes.",
+                "en": "Background worker extracting match scores from end-of-game screenshots via the Gemini API, then reviewed and corrected by teams."
               }
             },
             {
               "id": "deploy",
               "text": {
-                "fr": "Déploiement de 9 services conteneurisés (PostgreSQL, migrations, Redis, S3, API, worker, front-end) avec Docker Compose et Caddy.",
-                "en": "Containerised 9-service deployment (PostgreSQL, migrations, Redis, S3, API, worker, web app) with Docker Compose behind Caddy."
+                "fr": "Déploiement de toute la stack (front-end, API, worker, PostgreSQL, Redis, stockage S3) avec Docker Compose derrière Caddy.",
+                "en": "Deployed the full stack (web app, API, worker, PostgreSQL, Redis, S3 storage) with Docker Compose behind Caddy."
               }
             }
           ]
@@ -256,40 +252,37 @@
             "start": "2026"
           },
           "summary": {
-            "fr": "Réseau segmenté en zones de sécurité hébergeant une plateforme de cours de langues que j'ai développée et déployée.",
-            "en": "Network segmented into security zones hosting a language-course web platform whose application and deployment I built."
+            "fr": "Réseau séparé en zones de sécurité hébergeant une plateforme de cours de langues dont j'ai développé et déployé l'application.",
+            "en": "Network split into security zones hosting a language-course web platform whose application and deployment I built."
           },
           "tags": [
             "TypeScript",
             "Next.js",
             "PostgreSQL",
-            "Drizzle",
-            "Socket.IO",
             "Docker",
             "Gitea CI",
-            "Linux",
-            "SSH"
+            "Linux"
           ],
           "highlights": [
             {
               "id": "web-app",
               "text": {
-                "fr": "Plateforme Next.js complète (cours, quiz, espaces étudiant, tuteur et admin) avec messagerie temps réel via Socket.IO.",
-                "en": "Full Next.js platform (courses, quizzes, student, tutor and admin dashboards) with real-time Socket.IO messaging."
+                "fr": "Plateforme Next.js avec cours, quiz, espaces étudiant, tuteur et admin, et chat temps réel (Socket.IO).",
+                "en": "Next.js platform with courses, quizzes, student, tutor and admin areas, and real-time chat (Socket.IO)."
               }
             },
             {
               "id": "docker-deploy",
               "text": {
-                "fr": "Pipeline CI/CD Gitea : lint/types, build Docker en zone sécurisée, transfert SCP/SSH vers la DMZ et contrôle /api/health.",
-                "en": "Gitea CI/CD pipeline: lint and type checks, Docker build in the secure zone, SCP/SSH transfer to the DMZ and /api/health check."
+                "fr": "Pipeline Gitea CI/CD : lint et types, build Docker en zone sécurisée, déploiement SSH vers la DMZ et health check.",
+                "en": "Gitea CI/CD pipeline: lint and type checks, Docker build in the secure zone, SSH deployment to the DMZ and health check."
               }
             },
             {
               "id": "db-backups",
               "text": {
-                "fr": "Conteneur de sauvegardes automatiques PostgreSQL (pg_dump toutes les 12 h en zone sécurisée, rétention 7 jours).",
-                "en": "Automated PostgreSQL backup container (pg_dump every 12 hours from the secure zone, 7-day rolling retention)."
+                "fr": "Backups automatiques de PostgreSQL toutes les 12 heures depuis la zone sécurisée, avec une semaine d'historique.",
+                "en": "Automatic PostgreSQL backups every 12 hours from the secure zone, keeping one week of history."
               }
             }
           ]
@@ -306,8 +299,8 @@
             "start": "2025"
           },
           "summary": {
-            "fr": "Réalisation en équipe d'une sonnette connectée avec écran affichant la disponibilité des professeurs et notifiant les visites en temps réel.",
-            "en": "Team project: a connected doorbell with a display showing teachers' availability and notifying them of visits in real time."
+            "fr": "Sonnette connectée avec écran qui prévient les professeurs d'une visite et affiche leur disponibilité en temps réel.",
+            "en": "Connected doorbell with a display that notifies teachers of a visit and shows their availability in real time."
           },
           "tags": [
             "TypeScript",
@@ -315,29 +308,29 @@
             "Express",
             "PostgreSQL",
             "Prisma",
-            "MQTTS",
+            "MQTT",
             "Docker"
           ],
           "highlights": [
             {
               "id": "server",
               "text": {
-                "fr": "Développement du back-end Express, Prisma et PostgreSQL ainsi que du broker Mosquitto sécurisé en TLS (MQTTS) sous Docker pour dialoguer avec les sonnettes et écrans.",
-                "en": "Built the Express, Prisma and PostgreSQL backend and Dockerised TLS-secured Mosquitto broker (MQTTS) communicating with the doorbells and displays."
+                "fr": "Back-end Node.js, Express et PostgreSQL avec broker MQTT sécurisé en TLS sous Docker pour dialoguer avec les sonnettes et les écrans.",
+                "en": "Node.js, Express and PostgreSQL backend with a Dockerised TLS-secured MQTT broker communicating with the doorbells and displays."
               }
             },
             {
               "id": "reconnect",
               "text": {
-                "fr": "Résilience MQTT : reconnexion automatique, réabonnement aux topics en QoS 1 et réessais de publication avec backoff exponentiel.",
-                "en": "MQTT resilience: automatic reconnection, QoS 1 topic re-subscription and publish retries with exponential backoff."
+                "fr": "Gestion des coupures réseau sur MQTT : reconnexion automatique, réabonnement aux topics et retry sur les messages non reçus.",
+                "en": "Handled MQTT connection drops with automatic reconnection, topic resubscription and retries for undelivered messages."
               }
             },
             {
               "id": "integrations",
               "text": {
-                "fr": "Synchronisation des disponibilités via l'API Google Calendar, notifications par webhooks Microsoft Teams et tâches planifiées de nettoyage.",
-                "en": "Teacher availability sync via the Google Calendar API, Microsoft Teams webhook notifications and scheduled cleanup jobs."
+                "fr": "Sync des horaires via Google Calendar, notifications Teams (webhooks) et tâches planifiées de nettoyage.",
+                "en": "Availability sync via Google Calendar, Microsoft Teams webhook notifications and scheduled cleanup jobs."
               }
             }
           ]
@@ -355,17 +348,10 @@
             "start": "2025-07"
           },
           "summary": {
-            "fr": "Application mobile de suivi de lecture et de partage de livres développée en 3 jours à Toronto : 4 listes (lus, en cours, à lire, envies), objectifs de lecture et carte interactive des boîtes à livres communautaires.",
-            "en": "A mobile app for reading tracking and community book sharing built in a 3-day sprint in Toronto: 4 lists (read, reading, to read, wishlist), reading goals and an interactive map of nearby book boxes."
+            "fr": "Application mobile de suivi de lecture et de partage de livres réalisée en 3 jours à Toronto : listes de lecture, objectifs et carte interactive des boîtes à livres.",
+            "en": "Mobile app to track reading and share books built in a 3-day sprint in Toronto: reading lists, reading goals and an interactive map of local book boxes."
           },
-          "tags": [
-            "React Native",
-            "Expo",
-            "TypeScript",
-            "Supabase",
-            "TanStack Query",
-            "NativeWind"
-          ]
+          "tags": ["React Native", "Expo", "TypeScript", "Supabase"]
         },
         {
           "id": "surviecraft",
@@ -379,10 +365,10 @@
             "start": "2023"
           },
           "summary": {
-            "fr": "Bot Discord exploité en production pour une communauté francophone de plusieurs milliers de membres : support par tickets avec archives HTML, modération tracée en base de données, giveaways et annonces.",
-            "en": "A Discord bot run in production for a French-speaking community of several thousand members: ticket support with HTML transcripts, database-logged moderation, giveaways and announcements."
+            "fr": "Bot Discord utilisé en production par une communauté francophone de plusieurs milliers de membres : support par tickets avec archives, modération suivie en base de données, giveaways et annonces.",
+            "en": "Discord bot run in production for a French-speaking community of several thousand members: ticket support with archives, database-logged moderation, giveaways and announcements."
           },
-          "tags": ["JavaScript", "Node.js", "Discord.js", "MongoDB", "Mongoose"]
+          "tags": ["JavaScript", "Node.js", "Discord.js", "MongoDB"]
         }
       ]
     },
@@ -414,8 +400,8 @@
             }
           },
           "summary": {
-            "fr": "Diplôme obtenu en juin 2026. Formation polyvalente couvrant le développement logiciel, la conception et la gestion de bases de données, l'administration des systèmes et réseaux, la cybersécurité et les aspects juridiques de l'informatique, notamment le RGPD.",
-            "en": "Graduated in June 2026. A broad programme covering software development, database design and management, system and network administration, cybersecurity and the legal side of IT, including the GDPR."
+            "fr": "Diplômé en juin 2026. Développement logiciel, bases de données, systèmes et réseaux, cybersécurité et droit IT (RGPD).",
+            "en": "Graduated in June 2026. Software development, databases, systems and networks, cybersecurity and IT law (GDPR)."
           }
         },
         {
@@ -434,8 +420,8 @@
             "country": "Canada"
           },
           "summary": {
-            "fr": "Développement de Bookworm en équipe internationale : application mobile de suivi et partage de livres (React Native, Expo).",
-            "en": "Built Bookworm in an international team: mobile app for reading tracking and book sharing (React Native, Expo, Supabase)."
+            "fr": "Développement de Bookworm en équipe internationale : application mobile de partage de livres (React Native, Expo, Supabase).",
+            "en": "Built Bookworm in an international team: mobile app for tracking reading and sharing books (React Native, Expo, Supabase)."
           }
         },
         {
@@ -494,19 +480,21 @@
           "items": [
             "TypeScript",
             "JavaScript",
+            "HTML / CSS",
             "React",
             "Next.js",
             "Vue.js",
             "Tailwind CSS",
             "Node.js",
-            "Hono",
             "Express",
-            "Zod",
-            "WebSockets",
+            "Zod / Valibot",
             {
               "fr": "API REST",
               "en": "REST APIs"
             },
+            "WebSockets",
+            "OAuth",
+            "2FA",
             "Python",
             {
               "fr": "Java (notions)",
@@ -527,13 +515,18 @@
           "items": [
             "SQL",
             "PostgreSQL",
-            "Drizzle",
-            "Prisma",
             "MariaDB",
             "Redis",
+            "MongoDB",
+            "Drizzle",
+            "Prisma",
             {
-              "fr": "modélisation de données",
-              "en": "data modelling"
+              "fr": "Stockage S3",
+              "en": "S3 storage"
+            },
+            {
+              "fr": "Modélisation de données",
+              "en": "Data modelling"
             }
           ]
         },
@@ -548,8 +541,8 @@
             "TCP/IP",
             "VLAN",
             {
-              "fr": "routage",
-              "en": "routing"
+              "fr": "Routage",
+              "en": "Routing"
             },
             "DNS",
             "Nginx",
@@ -561,18 +554,29 @@
         {
           "id": "tools",
           "name": {
-            "fr": "Infrastructure et outils",
-            "en": "Infrastructure and Tools"
+            "fr": "Outils et déploiement",
+            "en": "Tools and Deployment"
           },
           "items": [
             "Docker",
             "Docker Compose",
             "Git",
-            "CI/CD",
             "GitLab CI",
             "GitHub Actions",
+            "Vercel",
+            "Cloudflare",
             "Vitest",
-            "Playwright"
+            "Playwright",
+            "Vite",
+            {
+              "fr": "API LLM",
+              "en": "LLM APIs"
+            },
+            {
+              "fr": "Agents de code IA (Claude Code / Codex)",
+              "en": "AI coding agents (Claude Code / Codex)"
+            },
+            "Agile / Scrum"
           ]
         },
         {
@@ -583,12 +587,12 @@
           },
           "items": [
             {
-              "fr": "Français – Langue maternelle",
-              "en": "French – Native"
+              "fr": "Français - Langue maternelle",
+              "en": "French - Native"
             },
             {
-              "fr": "Anglais – C1, évalué par eLAO (Forem, août 2026)",
-              "en": "English – C1, assessed by eLAO (Forem, August 2026)"
+              "fr": "Anglais - C1 (eLAO, Forem, août 2026)",
+              "en": "English - C1 (eLAO, Forem, August 2026)"
             }
           ]
         }
